@@ -43,6 +43,6 @@ Projekt: Inteligentne Archiwum Adaptacyjne
          Kompresja całego strumienia + obliczenie sumy kontrolnej
                         │
                         ▼
-         Zapis do wspólnego kontenera .pack (+ opcjonalne szyfrowanie)
+         Zapis do wspólnego kontenera .(tbc) (+ opcjonalne szyfrowanie)
 
 
