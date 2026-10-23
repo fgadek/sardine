@@ -67,6 +67,41 @@ def create_archive(inputs, output_file):
   for m in metadata:
     print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
 
+def extract_archive(archive_path, output_dir=None):
+  if not os.path.isfile(archive_path):
+    print(f"Error: Archive '{archive_path}' does not exist or is not a file.")
+    sys.exit(1)
+
+  if output_dir and not os.path.exists(output_dir):
+    os.makedirs(output_dir)
+
+  with open(archive_path, "rb") as f:
+    # Read header length
+    len_bytes = f.read(4)
+    if not len_bytes:
+      print("Error: Invalid archive format.")
+      sys.exit(1)
+
+    header_len = int.from_bytes(len_bytes, byteorder="big")
+    header_json = f.read(header_len).decode("utf-8")
+    metadata = json.loads(header_json)
+
+    print(f"Extracting archive: {archive_path}")
+
+    for meta in metadata:
+      filename = meta["name"]
+      size = meta["size"]
+      content = f.read(size)
+
+      target_path = (
+          os.path.join(output_dir, filename) if output_dir else filename
+      )
+      with open(target_path, "wb") as out:
+        out.write(content)
+      print(f"Extracted: {target_path}")
+
+  print("Extraction completed successfully.")
+
 def main():
   parser = argparse.ArgumentParser(
       description=(
@@ -113,7 +148,7 @@ def main():
       sys.exit(1)
     archive_file = args.inputs[0]
     output_dir = args.output
-    print("decompress")
+    extract_archive(archive_file, output_dir)
   else:
     # Default or compress mode
     if not args.inputs:
