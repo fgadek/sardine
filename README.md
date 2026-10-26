@@ -1,48 +1,67 @@
-Projekt: Inteligentne Archiwum Adaptacyjne
+# Simple CLI Archiver (.xyz)
 
-  ## 1. Wprowadzenie i cel projektu
+Proste narzędzie wiersza poleceń w Pythonie do archiwizacji i rozpakowywania plików w formacie `.xyz`.
 
-  Inteligentne Archiwum Adaptacyjne to narzędzie archiwizując, które łączy kompresję bezstratną, weryfikację integralności oraz elastyczny format kontenera binarnego .(tbc) .
+## Wymagania
 
-  Projekt zakłada podejście hybrydowe (per-plik): każdy plik w archiwum jest kompresowana niezależnie, przy użyciu algorytmmu dającego dla niego najwyższy stopień upakowania.
+- Python 3.6+ (wykorzystuje wyłącznie bibliotekę standardową)
 
-  ## 2. Główne wyróżniki
+## Składnia
 
-  - Wieloalgorytmiczny kontener:
-    Wewnątrz jednego pliku .pack różne pliki mogą być skompresowane różnymi algorytmami
-  (np. plik main.cpp kompresowany przez LZW, manual.txt kodowaniem arytmetycznym, a
-  icon.bmp kodem Huffmana).
-  - Tryb adaptacyjny (Auto):
-    Aplikacja nie zmusza użytkownika do ręcznego doboru metody. Przed kompresją
-  pobierana jest próbka pliku (np. pierwsze 64 KB), na której w locie testowana jest
-  efektywność każdego algorytmu. Program automatycznie wybiera zwycięską metodę.
-  - Ochrona przed rozrostem (STORE fallback):
-    Jeśli żaden z algorytmów nie zredukuje rozmiaru pliku (np. dla plików już
-  skompresowanych jak .jpg czy .mp4), plik zapisywany jest bez kompresji (tryb STORE).
-  - Integralność i bezpieczeństwo:
-    Każdy plik posiada sumę kontrolną (CRC32 lub SHA-256) sprawdzaną przy dekompresji.
-  Dodatkowo kontener wspiera opcjonalne szyfrowanie nagłówka i metadanych (np. proste
-  XOR/ChaCha20/AES), ukrywając nazwy plików i strukturę katalogów przed osobami
-  postronnymi.
+```bash
+python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
+```
 
-  ## 5. Przepływ działania programu (Workflow)
+## Dostępne opcje
 
-    [Katalog/Plik źródłowy]
-            │
-            ▼
-       Czytanie próbki (np. 64 KB)
-            │
-            ├──► Test Huffman
-            ├──► Test LZW       ──► Porównanie stopnia kompresji
-            └──► Test Arytm.
-                        │
-                        ▼
-         Wybór najlepszego algorytmu (lub STORE)
-                        │
-                        ▼
-         Kompresja całego strumienia + obliczenie sumy kontrolnej
-                        │
-                        ▼
-         Zapis do wspólnego kontenera .(tbc) (+ opcjonalne szyfrowanie)
+| Opcja | Pełna nazwa | Opis |
+|---|---|---|
+| `-p` | `--pack` | Pakowanie / tworzenie archiwum (tryb domyślny) |
+| `-u` | `--unpack` | Rozpakowywanie archiwum |
+| `-v` | `--verbose` | Tryb szczegółowy (wypisywanie informacji o operacjach w terminalu) |
+| | `--version` | Wyświetlenie wersji programu |
+| `-h` | `--help` | Wyświetlenie pomocy i dostępnych opcji |
 
+## Przykłady użycia
 
+### 1. Tworzenie archiwum (pakowanie)
+
+- **Podstawowe pakowanie** (tworzy archiwum o nazwie `RRRR-MM-DD.xyz`, domyślnie bez wypisywania szczegółów):
+  ```bash
+  python3 xyz.py plik1.txt plik2.png
+  ```
+
+- **Pakowanie z jawną flagą `-p` oraz trybem szczegółowym (`-v`)**:
+  ```bash
+  python3 xyz.py -p -v plik1.txt plik2.png
+  ```
+  *Wypisze listę spakowanych plików, ich rozmiary oraz offsety w archiwum.*
+
+- **Pakowanie z własną nazwą pliku wyjściowego**:
+  ```bash
+  python3 xyz.py -p -v plik1.txt moje_archiwum.xyz
+  ```
+
+### 2. Rozpakowywanie archiwum
+
+- **Rozpakowanie do bieżącego katalogu**:
+  ```bash
+  python3 xyz.py -u archiwum.xyz
+  ```
+
+- **Rozpakowanie z podglądem wyodrębnianych plików (`-v`)**:
+  ```bash
+  python3 xyz.py -u -v archiwum.xyz
+  ```
+
+- **Rozpakowanie do wskazanego folderu** (katalog zostanie automatycznie utworzony, jeśli nie istnieje):
+  ```bash
+  python3 xyz.py -u -v archiwum.xyz folder_docelowy/
+  ```
+
+### 3. Pomoc i wersja
+
+```bash
+python3 xyz.py --help
+python3 xyz.py --version
+```
