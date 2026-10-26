@@ -113,16 +113,16 @@ def main():
       "-v", "--version", action="version", version=f"%(prog)s {VERSION}"
   )
   parser.add_argument(
-      "-c",
-      "--compress",
+      "-p",
+      "--pack",
       action="store_true",
       help=(
-          "Compress/create archive (placeholder for future compression"
+          "Pack/create archive (placeholder for future compression"
           " algorithms)"
       ),
   )
   parser.add_argument(
-      "-d", "--decompress", action="store_true", help="Decompress/extract archive"
+      "-u", "--unpack", action="store_true", help="Unpack/extract archive"
   )
   parser.add_argument(
       "inputs",
@@ -139,10 +139,10 @@ def main():
 
   args = parser.parse_args()
 
-  if args.decompress:
+  if args.unpack:
     if not args.inputs:
       print(
-          "Error: No archive file specified for extraction. Usage: xyz -d"
+          "Error: No archive file specified for extraction. Usage: xyz -u"
           " archive.xyz [output_dir]"
       )
       sys.exit(1)
@@ -150,7 +150,7 @@ def main():
     output_dir = args.output
     extract_archive(archive_file, output_dir)
   else:
-    # Default or compress mode
+    # Default or pack mode
     if not args.inputs:
       parser.print_help()
       sys.exit(1)
