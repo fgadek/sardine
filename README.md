@@ -20,7 +20,7 @@ python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
 | `-u` | `--unpack` | Rozpakowywanie archiwum |
 | `-v` | `--verbose` | Tryb szczegółowy (wypisywanie informacji o operacjach w terminalu) |
 | | `--version` | Wyświetlenie wersji programu |
-| `-h` | `--help` | Wyświetlenie pomocy i dostępnych opcji |
+| | `--help` | Wyświetlenie pomocy i dostępnych opcji |
 
 ## Przykłady użycia
 
