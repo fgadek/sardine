@@ -8,7 +8,7 @@ import sys
 
 VERSION = "0.0.0"
 
-def create_archive(inputs, output_file):
+def create_archive(inputs, output_file, verbose=False):
   file_list = []
   for path in inputs:
     if os.path.isdir(path):
@@ -62,12 +62,13 @@ def create_archive(inputs, output_file):
     for content in file_contents:
       out.write(content)
 
-  print(f"Archive successfully created: {output_file}")
-  print(f"Archived {len(file_list)} file(s):")
-  for m in metadata:
-    print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
+  if verbose:
+    print(f"Archive successfully created: {output_file}")
+    print(f"Archived {len(file_list)} file(s):")
+    for m in metadata:
+      print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
 
-def extract_archive(archive_path, output_dir=None):
+def extract_archive(archive_path, output_dir=None, verbose=False):
   if not os.path.isfile(archive_path):
     print(f"Error: Archive '{archive_path}' does not exist or is not a file.")
     sys.exit(1)
@@ -86,7 +87,8 @@ def extract_archive(archive_path, output_dir=None):
     header_json = f.read(header_len).decode("utf-8")
     metadata = json.loads(header_json)
 
-    print(f"Extracting archive: {archive_path}")
+    if verbose:
+      print(f"Extracting archive: {archive_path}")
 
     for meta in metadata:
       filename = meta["name"]
@@ -98,31 +100,44 @@ def extract_archive(archive_path, output_dir=None):
       )
       with open(target_path, "wb") as out:
         out.write(content)
-      print(f"Extracted: {target_path}")
+      if verbose:
+        print(f"Extracted: {target_path}")
 
-  print("Extraction completed successfully.")
+  if verbose:
+    print("Extraction completed successfully.")
 
 def main():
   parser = argparse.ArgumentParser(
       description=(
           "Simple CLI Archiver (.xyz)"
       ),
-      add_help=True,
+      add_help=False,
   )
   parser.add_argument(
-      "-v", "--version", action="version", version=f"%(prog)s {VERSION}"
+      "--help",
+      action="help",
+      help="Show this help message",
   )
   parser.add_argument(
-      "-c",
-      "--compress",
+      "--version", action="version", version=f"%(prog)s {VERSION}",
+      help="Show program's version number",
+  )
+  parser.add_argument(
+      "-v",
+      "--verbose",
+      action="store_true",
+      help="Enable verbose output",
+  )
+  parser.add_argument(
+      "-p",
+      "--pack",
       action="store_true",
       help=(
-          "Compress/create archive (placeholder for future compression"
-          " algorithms)"
+          "Pack/create archive"
       ),
   )
   parser.add_argument(
-      "-d", "--decompress", action="store_true", help="Decompress/extract archive"
+      "-u", "--unpack", action="store_true", help="Unpack/extract archive"
   )
   parser.add_argument(
       "inputs",
@@ -139,22 +154,22 @@ def main():
 
   args = parser.parse_args()
 
-  if args.decompress:
+  if args.unpack:
     if not args.inputs:
       print(
-          "Error: No archive file specified for extraction. Usage: xyz -d"
+          "Error: No archive file specified for extraction. Usage: xyz -u"
           " archive.xyz [output_dir]"
       )
       sys.exit(1)
     archive_file = args.inputs[0]
     output_dir = args.output
-    extract_archive(archive_file, output_dir)
+    extract_archive(archive_file, output_dir, verbose=args.verbose)
   else:
-    # Default or compress mode
+    # Default or pack mode
     if not args.inputs:
       parser.print_help()
       sys.exit(1)
-    create_archive(args.inputs, args.output)
+    create_archive(args.inputs, args.output, verbose=args.verbose)
 
 if __name__ == "__main__":
   main()
