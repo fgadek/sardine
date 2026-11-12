@@ -1,6 +1,6 @@
 
 import json
-
+import hashlib
 from xyz import create_archive
 from xyz import list_archive, print_metadata
 
@@ -15,7 +15,8 @@ def read_archive_header(archive_path):
     return header_length, header_bytes, json.loads(header_bytes)
 
 
-# UT-05: Poprawna struktura metadanych pojedynczego pliku
+
+# UT-09: Poprawna nazwa pliku w metadanych
 def test_filename_in_metadata(tmp_path):
     input_file = tmp_path / "example.txt"
     input_file.write_text("Hello", encoding="utf-8")
@@ -25,13 +26,12 @@ def test_filename_in_metadata(tmp_path):
 
     _, _, metadata = read_archive_header(archive)
 
-    assert metadata == [
-        {
-            "name": "example.txt",
-            "size": 5,
-            "offset": 0,
-        }
-    ]
+    assert len(metadata) == 1
+    assert metadata[0]["name"] == "example.txt"
+    assert metadata[0]["size"] == 5
+    assert metadata[0]["offset"] == 0
+    assert metadata[0]["sha256"] == hashlib.sha256(b"Hello").hexdigest()
+
 
 
 # UT-06: Poprawny rozmiar pliku w metadanych
