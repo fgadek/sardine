@@ -18,9 +18,17 @@ python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
 |---|---|---|
 | `-p` | `--pack` | Pakowanie / tworzenie archiwum (tryb domyślny) |
 | `-u` | `--unpack` | Rozpakowywanie archiwum |
+| `-m` | `--metadata` | Wyświetlenie metadanych archiwum |
 | `-v` | `--verbose` | Tryb szczegółowy (wypisywanie informacji o operacjach w terminalu) |
 | | `--version` | Wyświetlenie wersji programu |
 | | `--help` | Wyświetlenie pomocy i dostępnych opcji |
+
+## Parametry pozycyjne
+
+| Parametr | Opis |
+|---|---|
+| `inputs` | Pliki wejściowe (do archiwizacji) lub plik archiwum (do rozpakowania / wyświetlenia) |
+| `output` | Opcjonalna nazwa wyjściowa (nazwa archiwum lub katalog docelowy rozpakowania) |
 
 ## Przykłady użycia
 
@@ -59,7 +67,28 @@ python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
   python3 xyz.py -u -v archiwum.xyz folder_docelowy/
   ```
 
-### 3. Pomoc i wersja
+### 3. Podgląd zawartości archiwum (listowanie)
+
+Gdy na wejściu podany zostanie plik `.xyz` bez dodatkowych parametrów trybu pracy, program domyślnie wylistuje jego zawartość:
+
+- **Wypisanie listy plików w archiwum**:
+  ```bash
+  python3 xyz.py archiwum.xyz
+  ```
+
+- **Wypisanie szczegółowej listy plików (`-v`)**:
+  ```bash
+  python3 xyz.py -v archiwum.xyz
+  ```
+
+### 4. Wyświetlanie metadanych
+
+- **Wypisanie metadanych plików w archiwum** (nazwy, rozmiary oraz offsety):
+  ```bash
+  python3 xyz.py -m archiwum.xyz
+  ```
+
+### 5. Pomoc i wersja
 
 ```bash
 python3 xyz.py --help
