@@ -9,45 +9,76 @@ import sys
 VERSION = "0.0.0"
 
 def create_archive(inputs, output_file, verbose=False):
-  file_list = []
-  for path in inputs:
-    if os.path.isdir(path):
-      print(
-          f"Error: '{path}' is a directory. Recursive directory archiving is not"
-          " allowed."
-      )
-      sys.exit(1)
-    if not os.path.exists(path):
-      print(f"Error: File '{path}' does not exist.")
-      sys.exit(1)
-    file_list.append(path)
-
-  if not file_list:
+  if not inputs:
     print("Error: No input files specified.")
     sys.exit(1)
 
-  # Default output filename: YYYY-MM-DD.xyz
-  if not output_file:
-    output_file = datetime.now().strftime("%Y-%m-%d") + ".xyz"
+  if output_file:
+    if os.path.exists(output_file):
+      print(f"Error: Archive '{output_file}' already exists.")
+      sys.exit(1)
+  else:
+    base_name = datetime.now().strftime("%Y-%m-%d")
+    default_name = f"{base_name}.xyz"
+    if not os.path.exists(default_name):
+      output_file = default_name
+    else:
+      counter = 1
+      while os.path.exists(f"{base_name}({counter}).xyz"):
+        counter += 1
+      output_file = f"{base_name}({counter}).xyz"
+
+  items = []
+  for path in inputs:
+    if not os.path.exists(path):
+      print(f"Error: File '{path}' does not exist.")
+      sys.exit(1)
+
+    if os.path.isdir(path):
+      norm_dir = os.path.normpath(path)
+      base_dir = "." if norm_dir == "." else os.path.dirname(norm_dir)
+      found_any = False
+      for root, dirs, files in os.walk(norm_dir):
+        dirs.sort()
+        files.sort()
+        if not dirs and not files:
+          found_any = True
+          rel_path = os.path.relpath(root, start=base_dir if base_dir else None)
+          rel_name = rel_path.replace("\\", "/").rstrip("/") + "/"
+          items.append((root, rel_name, True))
+        for file in files:
+          found_any = True
+          full_path = os.path.join(root, file)
+          rel_path = os.path.relpath(full_path, start=base_dir if base_dir else None)
+          rel_name = rel_path.replace("\\", "/")
+          items.append((full_path, rel_name, False))
+      if not found_any:
+        rel_path = os.path.relpath(norm_dir, start=base_dir if base_dir else None)
+        rel_name = rel_path.replace("\\", "/").rstrip("/") + "/"
+        items.append((norm_dir, rel_name, True))
+    else:
+      items.append((path, os.path.basename(path), False))
 
   metadata = []
   file_contents = []
   current_offset = 0
 
   # Read files and record metadata, order, and offsets
-  for path in file_list:
-    with open(path, "rb") as f:
-      content = f.read()
+  for path, filename, is_dir in items:
+    if is_dir:
+      metadata.append(
+          {"name": filename, "size": 0, "offset": current_offset, "is_dir": True}
+      )
+    else:
+      with open(path, "rb") as f:
+        content = f.read()
 
-    filename = os.path.basename(path)
-    size = len(content)
-
-    metadata.append(
-        {"name": filename, "size": size, "offset": current_offset}
-    )
-
-    current_offset += size
-    file_contents.append(content)
+      size = len(content)
+      metadata.append(
+          {"name": filename, "size": size, "offset": current_offset}
+      )
+      current_offset += size
+      file_contents.append(content)
 
   # Serialize metadata to JSON header
   header_json = json.dumps(metadata).encode("utf-8")
@@ -64,7 +95,7 @@ def create_archive(inputs, output_file, verbose=False):
 
   if verbose:
     print(f"Archive successfully created: {output_file}")
-    print(f"Archived {len(file_list)} file(s):")
+    print(f"Archived {len(items)} file(s):")
     for m in metadata:
       print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
 
@@ -128,18 +159,22 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
     sys.exit(1)
 
   if output_dir and not os.path.exists(output_dir):
-    os.makedirs(output_dir)
+    os.makedirs(output_dir, exist_ok=True)
 
   with open(archive_path, "rb") as f:
     # Read header length
     len_bytes = f.read(4)
-    if not len_bytes:
+    if not len_bytes or len(len_bytes) < 4:
       print("Error: Invalid archive format.")
       sys.exit(1)
 
     header_len = int.from_bytes(len_bytes, byteorder="big")
     header_json = f.read(header_len).decode("utf-8")
-    metadata = json.loads(header_json)
+    try:
+      metadata = json.loads(header_json)
+    except Exception:
+      print("Error: Invalid archive format.")
+      sys.exit(1)
 
     if verbose:
       print(f"Extracting archive: {archive_path}")
@@ -148,14 +183,24 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
       filename = meta["name"]
       size = meta["size"]
       content = f.read(size)
+      is_dir = meta.get("is_dir", False) or filename.endswith("/")
 
       target_path = (
           os.path.join(output_dir, filename) if output_dir else filename
       )
-      with open(target_path, "wb") as out:
-        out.write(content)
-      if verbose:
-        print(f"Extracted: {target_path}")
+
+      if is_dir:
+        os.makedirs(target_path, exist_ok=True)
+        if verbose:
+          print(f"Extracted directory: {target_path}")
+      else:
+        parent_dir = os.path.dirname(target_path)
+        if parent_dir:
+          os.makedirs(parent_dir, exist_ok=True)
+        with open(target_path, "wb") as out:
+          out.write(content)
+        if verbose:
+          print(f"Extracted: {target_path}")
 
   if verbose:
     print("Extraction completed successfully.")
@@ -199,7 +244,7 @@ def main():
   parser.add_argument(
       "inputs",
       nargs="*",
-      help="Input files (for archiving) or archive file (for extraction)",
+      help="Input files or directories (for archiving) or archive file (for extraction)",
   )
   parser.add_argument(
       "output",
@@ -219,7 +264,7 @@ def main():
       )
       sys.exit(1)
     archive_file = args.inputs[0]
-    output_dir = args.output
+    output_dir = args.output if args.output else (args.inputs[1] if len(args.inputs) > 1 else None)
     extract_archive(archive_file, output_dir, verbose=args.verbose)
   elif args.metadata:
     if not args.inputs:
@@ -242,7 +287,12 @@ def main():
     if not args.inputs:
       parser.print_help()
       sys.exit(1)
-    create_archive(args.inputs, args.output, verbose=args.verbose)
+    inputs = args.inputs
+    output = args.output
+    if not output and len(inputs) > 1 and (inputs[-1].endswith(".xyz") or not os.path.exists(inputs[-1])):
+      output = inputs[-1]
+      inputs = inputs[:-1]
+    create_archive(inputs, output, verbose=args.verbose)
 
 if __name__ == "__main__":
   main()

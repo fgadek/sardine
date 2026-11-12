@@ -27,7 +27,7 @@ python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
 
 | Parametr | Opis |
 |---|---|
-| `inputs` | Pliki wejściowe (do archiwizacji) lub plik archiwum (do rozpakowania / wyświetlenia) |
+| `inputs` | Pliki lub katalogi wejściowe (do archiwizacji) lub plik archiwum (do rozpakowania / wyświetlenia) |
 | `output` | Opcjonalna nazwa wyjściowa (nazwa archiwum lub katalog docelowy rozpakowania) |
 
 ## Przykłady użycia
@@ -37,6 +37,11 @@ python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
 - **Podstawowe pakowanie** (tworzy archiwum o nazwie `RRRR-MM-DD.xyz`, domyślnie bez wypisywania szczegółów):
   ```bash
   python3 xyz.py plik1.txt plik2.png
+  ```
+
+- **Pakowanie katalogu (rekurencyjnie z zachowaniem struktury katalogów)**:
+  ```bash
+  python3 xyz.py -p moj_katalog/
   ```
 
 - **Pakowanie z jawną flagą `-p` oraz trybem szczegółowym (`-v`)**:
