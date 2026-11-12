@@ -9,6 +9,25 @@ import sys
 VERSION = "0.0.0"
 
 def create_archive(inputs, output_file, verbose=False):
+  if not inputs:
+    print("Error: No input files specified.")
+    sys.exit(1)
+
+  if output_file:
+    if os.path.exists(output_file):
+      print(f"Error: Archive '{output_file}' already exists.")
+      sys.exit(1)
+  else:
+    base_name = datetime.now().strftime("%Y-%m-%d")
+    default_name = f"{base_name}.xyz"
+    if not os.path.exists(default_name):
+      output_file = default_name
+    else:
+      counter = 1
+      while os.path.exists(f"{base_name}({counter}).xyz"):
+        counter += 1
+      output_file = f"{base_name}({counter}).xyz"
+
   items = []
   for path in inputs:
     if not os.path.exists(path):
@@ -39,14 +58,6 @@ def create_archive(inputs, output_file, verbose=False):
         items.append((norm_dir, rel_name, True))
     else:
       items.append((path, os.path.basename(path), False))
-
-  if not items:
-    print("Error: No input files specified.")
-    sys.exit(1)
-
-  # Default output filename: YYYY-MM-DD.xyz
-  if not output_file:
-    output_file = datetime.now().strftime("%Y-%m-%d") + ".xyz"
 
   metadata = []
   file_contents = []
@@ -253,7 +264,7 @@ def main():
       )
       sys.exit(1)
     archive_file = args.inputs[0]
-    output_dir = args.output
+    output_dir = args.output if args.output else (args.inputs[1] if len(args.inputs) > 1 else None)
     extract_archive(archive_file, output_dir, verbose=args.verbose)
   elif args.metadata:
     if not args.inputs:
@@ -276,7 +287,12 @@ def main():
     if not args.inputs:
       parser.print_help()
       sys.exit(1)
-    create_archive(args.inputs, args.output, verbose=args.verbose)
+    inputs = args.inputs
+    output = args.output
+    if not output and len(inputs) > 1 and (inputs[-1].endswith(".xyz") or not os.path.exists(inputs[-1])):
+      output = inputs[-1]
+      inputs = inputs[:-1]
+    create_archive(inputs, output, verbose=args.verbose)
 
 if __name__ == "__main__":
   main()
