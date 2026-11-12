@@ -87,3 +87,30 @@ def test_verbose_extract(tmp_path, capsys):
 
     # Sprawdzenie rozpakowanej zawartosci
     assert (output_dir / "test.txt").read_bytes() == content
+
+
+# UT-30: Nadanie kolejnej nazwy, gdy domyslne archiwum juz istnieje
+def test_default_name_collision(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    input_file = tmp_path / "test.txt"
+    input_file.write_bytes(b"Hello")
+
+    # Tworzymy archiwum o dzisiejszej nazwie
+    from datetime import datetime
+
+    base_name = datetime.now().strftime("%Y-%m-%d")
+
+    first_archive = tmp_path / f"{base_name}.xyz"
+    first_archive.write_bytes(b"Existing archive")
+
+    # Tworzymy kolejne archiwum bez podawania nazwy
+    create_archive([str(input_file)], None)
+
+    second_archive = tmp_path / f"{base_name}(1).xyz"
+
+    # Sprawdzamy nowa nazwe
+    assert second_archive.is_file()
+
+    # Sprawdzamy, czy pierwsze archiwum nie zostalo nadpisane
+    assert first_archive.read_bytes() == b"Existing archive"

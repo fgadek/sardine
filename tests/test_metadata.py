@@ -2,6 +2,7 @@
 import json
 
 from xyz import create_archive
+from xyz import list_archive, print_metadata
 
 
 def read_archive_header(archive_path):
@@ -83,3 +84,74 @@ def test_header_length(tmp_path):
 
     with open(archive, "rb") as file:
         assert file.read(4) == len(header_bytes).to_bytes(4, "big")
+
+
+# UT-26: Wyswietlanie listy plikow w archiwum
+def test_list_archive(tmp_path, capsys):
+    input_file = tmp_path / "test.txt"
+    input_file.write_bytes(b"Hello")
+
+    archive = tmp_path / "archive.xyz"
+    create_archive([str(input_file)], str(archive))
+
+    list_archive(str(archive))
+
+    output = capsys.readouterr().out
+
+    assert "test.txt" in output
+    assert "Size:" not in output
+    assert "Offset:" not in output
+
+
+# UT-27: Wyswietlanie metadanych archiwum
+def test_print_metadata(tmp_path, capsys):
+    input_file = tmp_path / "test.txt"
+    input_file.write_bytes(b"Hello")
+
+    archive = tmp_path / "archive.xyz"
+    create_archive([str(input_file)], str(archive))
+
+    print_metadata(str(archive))
+
+    output = capsys.readouterr().out
+
+    assert "test.txt" in output
+    assert "Size: 5 bytes" in output
+    assert "Offset: 0" in output
+
+
+# UT-28: Poprawne offsety dla wielu plikow
+def test_multiple_files_offsets(tmp_path):
+    file_a = tmp_path / "a.txt"
+    file_b = tmp_path / "b.txt"
+    file_c = tmp_path / "c.txt"
+
+    file_a.write_bytes(b"ABC")
+    file_b.write_bytes(b"12345")
+    file_c.write_bytes(b"XY")
+
+    archive = tmp_path / "archive.xyz"
+
+    create_archive(
+        [str(file_a), str(file_b), str(file_c)],
+        str(archive)
+    )
+
+    with open(archive, "rb") as f:
+        header_length = int.from_bytes(f.read(4), "big")
+        metadata = json.loads(f.read(header_length).decode("utf-8"))
+
+    assert len(metadata) == 3
+
+    assert metadata[0]["name"] == "a.txt"
+    assert metadata[0]["size"] == 3
+    assert metadata[0]["offset"] == 0
+
+    assert metadata[1]["name"] == "b.txt"
+    assert metadata[1]["size"] == 5
+    assert metadata[1]["offset"] == 3
+
+    assert metadata[2]["name"] == "c.txt"
+    assert metadata[2]["size"] == 2
+    assert metadata[2]["offset"] == 8
+
