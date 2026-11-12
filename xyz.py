@@ -2,6 +2,7 @@
 
 import argparse
 from datetime import datetime
+import hashlib
 import json
 import os
 import sys
@@ -73,12 +74,22 @@ def create_archive(inputs, output_file, verbose=False):
       with open(path, "rb") as f:
         content = f.read()
 
+      
       size = len(content)
+      checksum = hashlib.sha256(content).hexdigest()
+
       metadata.append(
-          {"name": filename, "size": size, "offset": current_offset}
+          {
+              "name": filename,
+              "size": size,
+              "offset": current_offset,
+              "sha256": checksum
+          }
       )
+
       current_offset += size
       file_contents.append(content)
+
 
   # Serialize metadata to JSON header
   header_json = json.dumps(metadata).encode("utf-8")
@@ -180,10 +191,26 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
       print(f"Extracting archive: {archive_path}")
 
     for meta in metadata:
+      
       filename = meta["name"]
       size = meta["size"]
       content = f.read(size)
       is_dir = meta.get("is_dir", False) or filename.endswith("/")
+
+      # Sprawdzenie, czy archiwum zawiera komplet danych pliku
+      if not is_dir and len(content) != size:
+        print(f"Error: Incomplete data for file '{filename}'.")
+        sys.exit(1)
+
+      # Weryfikacja SHA256, jesli suma znajduje sie w metadanych
+      if not is_dir and "sha256" in meta:
+        expected_checksum = meta["sha256"]
+        actual_checksum = hashlib.sha256(content).hexdigest()
+
+        if actual_checksum != expected_checksum:
+          print(f"Error: Checksum mismatch for file '{filename}'.")
+          sys.exit(1)
+
 
       target_path = (
           os.path.join(output_dir, filename) if output_dir else filename
