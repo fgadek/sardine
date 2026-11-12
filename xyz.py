@@ -68,6 +68,60 @@ def create_archive(inputs, output_file, verbose=False):
     for m in metadata:
       print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
 
+def read_archive_metadata(archive_path):
+  if not os.path.isfile(archive_path):
+    print(f"Error: Archive '{archive_path}' does not exist or is not a file.")
+    sys.exit(1)
+
+  with open(archive_path, "rb") as f:
+    len_bytes = f.read(4)
+    if not len_bytes or len(len_bytes) < 4:
+      print("Error: Invalid archive format.")
+      sys.exit(1)
+
+    header_len = int.from_bytes(len_bytes, byteorder="big")
+    header_json = f.read(header_len).decode("utf-8")
+    try:
+      metadata = json.loads(header_json)
+    except Exception:
+      print("Error: Invalid archive format.")
+      sys.exit(1)
+
+  return metadata
+
+def is_archive(path):
+  if not os.path.isfile(path):
+    return False
+  try:
+    with open(path, "rb") as f:
+      len_bytes = f.read(4)
+      if len(len_bytes) < 4:
+        return False
+      header_len = int.from_bytes(len_bytes, byteorder="big")
+      if header_len <= 0 or header_len > 10 * 1024 * 1024:
+        return False
+      header_json = f.read(header_len).decode("utf-8")
+      data = json.loads(header_json)
+      return isinstance(data, list)
+  except Exception:
+    return False
+
+def list_archive(archive_path, verbose=False):
+  metadata = read_archive_metadata(archive_path)
+  if verbose:
+    print(f"Archive: {archive_path}")
+    print(f"Files ({len(metadata)}):")
+    for m in metadata:
+      print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
+  else:
+    for m in metadata:
+      print(m["name"])
+
+def print_metadata(archive_path):
+  metadata = read_archive_metadata(archive_path)
+  for m in metadata:
+    print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
+
 def extract_archive(archive_path, output_dir=None, verbose=False):
   if not os.path.isfile(archive_path):
     print(f"Error: Archive '{archive_path}' does not exist or is not a file.")
@@ -140,6 +194,9 @@ def main():
       "-u", "--unpack", action="store_true", help="Unpack/extract archive"
   )
   parser.add_argument(
+      "-m", "--metadata", action="store_true", help="Display archive metadata"
+  )
+  parser.add_argument(
       "inputs",
       nargs="*",
       help="Input files (for archiving) or archive file (for extraction)",
@@ -164,6 +221,22 @@ def main():
     archive_file = args.inputs[0]
     output_dir = args.output
     extract_archive(archive_file, output_dir, verbose=args.verbose)
+  elif args.metadata:
+    if not args.inputs:
+      print(
+          "Error: No archive file specified. Usage: xyz -m archive.xyz"
+      )
+      sys.exit(1)
+    archive_file = args.inputs[0]
+    print_metadata(archive_file)
+  elif (
+      not args.pack
+      and len(args.inputs) == 1
+      and not args.output
+      and (args.inputs[0].endswith(".xyz") or is_archive(args.inputs[0]))
+  ):
+    archive_file = args.inputs[0]
+    list_archive(archive_file, verbose=args.verbose)
   else:
     # Default or pack mode
     if not args.inputs:
