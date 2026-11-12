@@ -1,4 +1,5 @@
 
+import json
 import pytest
 
 from xyz import create_archive, extract_archive
@@ -29,18 +30,31 @@ def test_nonexistent_input_file(tmp_path, capsys):
     assert not output.exists()
 
 
-# UT-03: Katalog zamiast pliku
-def test_directory_as_input(tmp_path, capsys):
+# UT-03: Poprawna obsługa katalogu jako wejścia
+def test_directory_as_input(tmp_path):
     directory = tmp_path / "folder"
     directory.mkdir()
+
+    # Tworzymy plik wewnątrz katalogu
+    (directory / "test.txt").write_bytes(b"Hello")
+
     output = tmp_path / "archive.xyz"
 
-    with pytest.raises(SystemExit) as error:
-        create_archive([str(directory)], str(output))
+    create_archive([str(directory)], str(output))
 
-    assert error.value.code == 1
-    assert "is a directory" in capsys.readouterr().out
-    assert not output.exists()
+    # Sprawdzamy, czy archiwum zostało utworzone
+    assert output.is_file()
+
+    # Odczytujemy metadane archiwum
+    with open(output, "rb") as f:
+        header_length = int.from_bytes(f.read(4), "big")
+        metadata = json.loads(f.read(header_length).decode("utf-8"))
+
+    # Sprawdzamy poprawność metadanych
+    assert len(metadata) == 1
+    assert metadata[0]["name"] == "folder/test.txt"
+    assert metadata[0]["size"] == 5
+    assert metadata[0]["offset"] == 0
 
 
 # UT-04: Nieistniejące archiwum do rozpakowania
@@ -54,3 +68,47 @@ def test_nonexistent_archive(tmp_path, capsys):
     assert error.value.code == 1
     assert "does not exist or is not a file" in capsys.readouterr().out
     assert not output_dir.exists()
+
+
+# UT-21: Proba nadpisania istniejacego archiwum
+def test_archive_already_exists(tmp_path, capsys):
+    input_file = tmp_path / "test.txt"
+    input_file.write_bytes(b"Hello")
+
+    output = tmp_path / "archive.xyz"
+    output.write_bytes(b"Existing archive")
+
+    with pytest.raises(SystemExit) as error:
+        create_archive([str(input_file)], str(output))
+
+    assert error.value.code == 1
+    assert "already exists" in capsys.readouterr().out
+    assert output.read_bytes() == b"Existing archive"
+
+
+# UT-22: Archiwum z niepoprawnym naglowkiem JSON
+def test_invalid_archive_header(tmp_path, capsys):
+    archive = tmp_path / "invalid.xyz"
+
+    invalid_header = b"not valid json"
+    archive.write_bytes(
+        len(invalid_header).to_bytes(4, "big") + invalid_header
+    )
+
+    with pytest.raises(SystemExit) as error:
+        extract_archive(str(archive), str(tmp_path / "output"))
+
+    assert error.value.code == 1
+    assert "Invalid archive format" in capsys.readouterr().out
+
+
+# UT-23: Archiwum krotsze niz 4 bajty
+def test_archive_too_short(tmp_path, capsys):
+    archive = tmp_path / "short.xyz"
+    archive.write_bytes(b"\x00\x01")
+
+    with pytest.raises(SystemExit) as error:
+        extract_archive(str(archive), str(tmp_path / "output"))
+
+    assert error.value.code == 1
+    assert "Invalid archive format" in capsys.readouterr().out
