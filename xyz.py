@@ -162,7 +162,8 @@ def list_archive(archive_path, verbose=False):
 def print_metadata(archive_path):
   metadata = read_archive_metadata(archive_path)
   for m in metadata:
-    print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
+    checksum = f", SHA256: {m['sha256']}" if "sha256" in m else ""
+    print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']}{checksum})")
 
 def extract_archive(archive_path, output_dir=None, verbose=False):
   if not os.path.isfile(archive_path):
