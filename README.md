@@ -1,81 +1,101 @@
-# SARD.INE — GUI 2 z wrapperem CLI
+# Simple CLI Archiver (.xyz)
 
-Ta paczka bazuje na zaakceptowanym **GUI 2 — Original Uklad CLI Podstawa**.
-Nie zmieniono rozstawienia przycisków ani bocznego panelu; brak dekoracyjnych ikon sardynki.
+Proste narzędzie wiersza poleceń w Pythonie do archiwizacji i rozpakowywania plików w formacie `.xyz`.
 
-## Co rzeczywiście działa już teraz
+## Wymagania
 
-- Eksploracja folderów, kopiowanie plików, otwieranie i przenoszenie do Kosza.
-- **ZIP**: pakowanie plików i folderów, wypakowywanie, listowanie oraz test CRC32.
-- Praca archiwizatora w osobnym wątku GUI, pasek postępu i anulowanie.
-- Pod prawym przyciskiem myszy na archiwum: **Pokaż zawartość** oraz **Testuj integralność**.
-- Wrapper wykonujący zewnętrzny CLI przez `subprocess.Popen` bez `shell=True`.
-- Obsługa CLI `.py` lub `.exe`, logu błędów, kodów zakończenia i opcjonalnych komunikatów postępu.
+- Python 3.6+ (wykorzystuje wyłącznie bibliotekę standardową)
 
-## Czego jeszcze NIE MA
+## Składnia
 
-- **Prawdziwego silnika CLI SARD.INE ani formatu `.sard`.** Nie udajemy, że ZIP jest plikiem `.sard`.
-- Faktycznych komend `pack/extract/list/test` Twojego przyszłego silnika. Komendy w konfiguracji to **tylko przykłady do dopasowania**.
-- Dekodowania protokołu odpowiedzi innego niż uzgodniony JSON dla `list`.
-- Opóźnionej zmiany wyglądu GUI (wygląd pozostał ze starszej wersji).
-
-## Instalacja — Windows
-
-1. Rozpakuj projekt, np. `C:\Users\...\Desktop\SARDINE-GUI\GUI2\SARD.INE_GUI2_Wrapper_Ready`.
-2. Uruchom `INSTALL_WINDOWS.bat` (jeden raz).
-3. Uruchom `START_WINDOWS.bat`.
-
-Alternatywa w PowerShell (w folderze projektu):
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py
+```bash
+python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
 ```
 
-## Podłączenie przyszłego CLI
+## Dostępne opcje
 
-Edytuj `cli_config.json`. Ustaw `enabled` na `true`, wskaż program i rzeczywiste komendy.
-Przykład dla przyszłego programu — **to przykładowa składnia**:
+| Opcja | Pełna nazwa | Opis |
+|---|---|---|
+| `-p` | `--pack` | Pakowanie / tworzenie archiwum (tryb domyślny) |
+| `-u` | `--unpack` | Rozpakowywanie archiwum |
+| `-m` | `--metadata` | Wyświetlenie metadanych archiwum |
+| `-v` | `--verbose` | Tryb szczegółowy (wypisywanie informacji o operacjach w terminalu) |
+| | `--version` | Wyświetlenie wersji programu |
+| | `--help` | Wyświetlenie pomocy i dostępnych opcji |
 
-```json
-{
-  "enabled": true,
-  "program": "C:\\Sciezka\\do\\sardine.exe",
-  "python_interpreter": "",
-  "extension": ".sard",
-  "commands": {
-    "pack": ["pack", "--output", "{archive}", "{sources}"],
-    "unpack": ["extract", "{archive}", "--output", "{destination}"],
-    "list": ["list", "--json", "{archive}"],
-    "verify": ["test", "{archive}"]
-  }
-}
+## Parametry pozycyjne
+
+| Parametr | Opis |
+|---|---|
+| `inputs` | Pliki lub katalogi wejściowe (do archiwizacji) lub plik archiwum (do rozpakowania / wyświetlenia) |
+| `output` | Opcjonalna nazwa wyjściowa (nazwa archiwum lub katalog docelowy rozpakowania) |
+
+## Przykłady użycia
+
+### 1. Tworzenie archiwum (pakowanie)
+
+- **Podstawowe pakowanie** (tworzy archiwum o nazwie `RRRR-MM-DD.xyz`, domyślnie bez wypisywania szczegółów):
+  ```bash
+  python3 xyz.py plik1.txt plik2.png
+  ```
+
+- **Pakowanie katalogu (rekurencyjnie z zachowaniem struktury katalogów)**:
+  ```bash
+  python3 xyz.py -p moj_katalog/
+  ```
+
+- **Pakowanie z jawną flagą `-p` oraz trybem szczegółowym (`-v`)**:
+  ```bash
+  python3 xyz.py -p -v plik1.txt plik2.png
+  ```
+  *Wypisze listę spakowanych plików, ich rozmiary oraz offsety w archiwum.*
+
+- **Pakowanie z własną nazwą pliku wyjściowego**:
+  ```bash
+  python3 xyz.py -p -v plik1.txt moje_archiwum.xyz
+  ```
+
+### 2. Rozpakowywanie archiwum
+
+- **Rozpakowanie do bieżącego katalogu**:
+  ```bash
+  python3 xyz.py -u archiwum.xyz
+  ```
+
+- **Rozpakowanie z podglądem wyodrębnianych plików (`-v`)**:
+  ```bash
+  python3 xyz.py -u -v archiwum.xyz
+  ```
+
+- **Rozpakowanie do wskazanego folderu** (katalog zostanie automatycznie utworzony, jeśli nie istnieje):
+  ```bash
+  python3 xyz.py -u -v archiwum.xyz folder_docelowy/
+  ```
+
+### 3. Podgląd zawartości archiwum (listowanie)
+
+Gdy na wejściu podany zostanie plik `.xyz` bez dodatkowych parametrów trybu pracy, program domyślnie wylistuje jego zawartość:
+
+- **Wypisanie listy plików w archiwum**:
+  ```bash
+  python3 xyz.py archiwum.xyz
+  ```
+
+- **Wypisanie szczegółowej listy plików (`-v`)**:
+  ```bash
+  python3 xyz.py -v archiwum.xyz
+  ```
+
+### 4. Wyświetlanie metadanych
+
+- **Wypisanie metadanych plików w archiwum** (nazwy, rozmiary oraz offsety):
+  ```bash
+  python3 xyz.py -m archiwum.xyz
+  ```
+
+### 5. Pomoc i wersja
+
+```bash
+python3 xyz.py --help
+python3 xyz.py --version
 ```
-
-Jeśli CLI będzie plikiem `.py`, wpisz ścieżkę skryptu w `program`. `python_interpreter` można zostawić pusty, jeśli skrypt ma być uruchamiany w Pythonie środowiska GUI.
-
-**Ważne:** Wstaw tylko komendy i flagi faktycznie obsługiwane przez CLI. Po zmianie `cli_config.json` ponownie uruchom GUI.
-
-### Kontrakt wrappera
-
-- `{archive}` — pełna ścieżka archiwum (pojedynczy argument, bez ręcznego dodawania cudzysłowów).
-- `{destination}` — folder docelowy.
-- `{sources}` — lista plików i folderów. Musi być osobnym elementem tablicy argumentów.
-- Komenda `list` powinna wypisywać na stdout JSON: `[ {"path":"folder/plik.txt","size":123,"method":"LZW"} ]` albo `{"entries":[...]}`.
-- `verify` zgłasza sukces przez kod wyjścia `0`, błąd przez kod niezerowy.
-- Opcjonalny postęp: w każdej nowej linii `PROGRESS 45` albo `{"progress":45}`.
-- Użytkownik może anulować CLI; wrapper spróbuje zatrzymać proces.
-- Operacje `pack` i `unpack` oraz pozostałe są dostępne w `cli_wrapper.CliArchiveBackend`.
-
-Dodatkowy kontrakt dla programisty CLI znajduje się w `CLI_CONTRACT.md`.
-
-## Testy
-
-Bez instalowania PySide6 możesz uruchomić testy wrappera:
-
-```powershell
-py -m unittest discover -s tests -v
-```
-
-`tests/fake_cli.py` jest **wyłącznie atrapą do testów połączenia**. Nie jest kompresorem i nie tworzy prawdziwych archiwów `.sard`.
