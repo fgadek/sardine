@@ -110,7 +110,7 @@ def create_archive(inputs, output_file, verbose=False):
     for m in metadata:
       print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
 
-def read_archive_metadata(archive_path):
+def read_archive_raw_header(archive_path):
   if not os.path.isfile(archive_path):
     print(f"Error: Archive '{archive_path}' does not exist or is not a file.")
     sys.exit(1)
@@ -122,14 +122,23 @@ def read_archive_metadata(archive_path):
       sys.exit(1)
 
     header_len = int.from_bytes(len_bytes, byteorder="big")
-    header_json = f.read(header_len).decode("utf-8")
+    header_bytes = f.read(header_len)
+    if len(header_bytes) < header_len:
+      print("Error: Invalid archive format.")
+      sys.exit(1)
+
     try:
-      metadata = json.loads(header_json)
+      header_json = header_bytes.decode("utf-8")
+      json.loads(header_json)
     except Exception:
       print("Error: Invalid archive format.")
       sys.exit(1)
 
-  return metadata
+  return header_json
+
+def read_archive_metadata(archive_path):
+  header_json = read_archive_raw_header(archive_path)
+  return json.loads(header_json)
 
 def is_archive(path):
   if not os.path.isfile(path):
@@ -160,10 +169,8 @@ def list_archive(archive_path, verbose=False):
       print(m["name"])
 
 def print_metadata(archive_path):
-  metadata = read_archive_metadata(archive_path)
-  for m in metadata:
-    checksum = f", SHA256: {m['sha256']}" if "sha256" in m else ""
-    print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']}{checksum})")
+  header_json = read_archive_raw_header(archive_path)
+  print(header_json)
 
 def extract_archive(archive_path, output_dir=None, verbose=False):
   if not os.path.isfile(archive_path):

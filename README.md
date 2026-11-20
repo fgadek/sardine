@@ -111,7 +111,7 @@ Gdy na wejściu podany zostanie plik `.sard` bez dodatkowych parametrów trybu p
 
 ### 4. Wyświetlanie metadanych
 
-- **Wypisanie metadanych plików w archiwum** (nazwy, rozmiary oraz offsety):
+- **Wypisanie metadanych plików w archiwum** (surowy nagłówek JSON):
   ```bash
   sardine -m archiwum.sard
   ```
