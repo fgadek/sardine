@@ -1,15 +1,39 @@
-# Simple CLI Archiver (.xyz)
+# SARDINE archiver (.sard)
 
-Proste narzędzie wiersza poleceń w Pythonie do archiwizacji i rozpakowywania plików w formacie `.xyz`.
+Proste narzędzie wiersza poleceń do archiwizacji i rozpakowywania plików w formacie `.sard`.
 
 ## Wymagania
 
-- Python 3.6+ (wykorzystuje wyłącznie bibliotekę standardową)
+- Python 3.6+ (do zbudowania pliku wykonywalnego)
+
+## Instalacja / Budowanie
+
+Aby zbudować samodzielny plik wykonywalny `sardine`:
+
+1. Uruchom skrypt budujący:
+   ```bash
+   ./build.sh
+   ```
+   Plik wykonywalny zostanie utworzony w katalogu `dist/sardine`.
+
+2. (Opcjonalnie) Umieść plik w katalogu dostępnym w zmiennej `$PATH`, aby móc korzystać z polecenia `sardine` z dowolnego miejsca w terminalu:
+   ```bash
+   sudo cp dist/sardine /usr/local/bin/
+   ```
+   *lub w katalogu lokalnym użytkownika:*
+   ```bash
+   cp dist/sardine ~/.local/bin/
+   ```
+
+Do wyczyszczenia katalogów po kompilacji (`build/`, `dist/`):
+```bash
+./build.sh clean
+```
 
 ## Składnia
 
 ```bash
-python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
+sardine [opcje] [pliki / archiwum] [wyjście]
 ```
 
 ## Dostępne opcje
@@ -34,68 +58,67 @@ python3 xyz.py [opcje] [pliki / archiwum] [wyjście]
 
 ### 1. Tworzenie archiwum (pakowanie)
 
-- **Podstawowe pakowanie** (tworzy archiwum o nazwie `RRRR-MM-DD.xyz`, domyślnie bez wypisywania szczegółów):
+- **Podstawowe pakowanie** (tworzy archiwum o nazwie `RRRR-MM-DD.sard`, domyślnie bez wypisywania szczegółów):
   ```bash
-  python3 xyz.py plik1.txt plik2.png
+  sardine plik1.txt plik2.png
   ```
 
 - **Pakowanie katalogu (rekurencyjnie z zachowaniem struktury katalogów)**:
   ```bash
-  python3 xyz.py -p moj_katalog/
+  sardine -p moj_katalog/
   ```
 
 - **Pakowanie z jawną flagą `-p` oraz trybem szczegółowym (`-v`)**:
   ```bash
-  python3 xyz.py -p -v plik1.txt plik2.png
+  sardine -p -v plik1.txt plik2.png
   ```
-  *Wypisze listę spakowanych plików, ich rozmiary oraz offsety w archiwum.*
 
 - **Pakowanie z własną nazwą pliku wyjściowego**:
   ```bash
-  python3 xyz.py -p -v plik1.txt moje_archiwum.xyz
+  sardine -p -v plik1.txt moje_archiwum.sard
   ```
 
 ### 2. Rozpakowywanie archiwum
 
 - **Rozpakowanie do bieżącego katalogu**:
   ```bash
-  python3 xyz.py -u archiwum.xyz
+  sardine -u archiwum.sard
   ```
 
 - **Rozpakowanie z podglądem wyodrębnianych plików (`-v`)**:
   ```bash
-  python3 xyz.py -u -v archiwum.xyz
+  sardine -u -v archiwum.sard
   ```
 
 - **Rozpakowanie do wskazanego folderu** (katalog zostanie automatycznie utworzony, jeśli nie istnieje):
   ```bash
-  python3 xyz.py -u -v archiwum.xyz folder_docelowy/
+  sardine -u -v archiwum.sard folder_docelowy/
   ```
 
 ### 3. Podgląd zawartości archiwum (listowanie)
 
-Gdy na wejściu podany zostanie plik `.xyz` bez dodatkowych parametrów trybu pracy, program domyślnie wylistuje jego zawartość:
+Gdy na wejściu podany zostanie plik `.sard` bez dodatkowych parametrów trybu pracy, program domyślnie wylistuje jego zawartość:
 
 - **Wypisanie listy plików w archiwum**:
   ```bash
-  python3 xyz.py archiwum.xyz
+  sardine archiwum.sard
   ```
 
 - **Wypisanie szczegółowej listy plików (`-v`)**:
   ```bash
-  python3 xyz.py -v archiwum.xyz
+  sardine -v archiwum.sard
   ```
 
 ### 4. Wyświetlanie metadanych
 
 - **Wypisanie metadanych plików w archiwum** (nazwy, rozmiary oraz offsety):
   ```bash
-  python3 xyz.py -m archiwum.xyz
+  sardine -m archiwum.sard
   ```
 
 ### 5. Pomoc i wersja
 
 ```bash
-python3 xyz.py --help
-python3 xyz.py --version
+sardine --help
+sardine --version
 ```

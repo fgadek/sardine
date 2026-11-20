@@ -20,14 +20,14 @@ def create_archive(inputs, output_file, verbose=False):
       sys.exit(1)
   else:
     base_name = datetime.now().strftime("%Y-%m-%d")
-    default_name = f"{base_name}.xyz"
+    default_name = f"{base_name}.sard"
     if not os.path.exists(default_name):
       output_file = default_name
     else:
       counter = 1
-      while os.path.exists(f"{base_name}({counter}).xyz"):
+      while os.path.exists(f"{base_name}({counter}).sard"):
         counter += 1
-      output_file = f"{base_name}({counter}).xyz"
+      output_file = f"{base_name}({counter}).sard"
 
   items = []
   for path in inputs:
@@ -95,7 +95,7 @@ def create_archive(inputs, output_file, verbose=False):
   header_json = json.dumps(metadata).encode("utf-8")
   header_len = len(header_json)
 
-  # Write to .xyz archive
+  # Write to .sard archive
   with open(output_file, "wb") as out:
     # Store header length (4 bytes big-endian) followed by the JSON header
     out.write(header_len.to_bytes(4, byteorder="big"))
@@ -236,7 +236,7 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
 def main():
   parser = argparse.ArgumentParser(
       description=(
-          "Simple CLI Archiver (.xyz)"
+          "SARDINE archiver (.sard)"
       ),
       add_help=False,
   )
@@ -287,8 +287,8 @@ def main():
   if args.unpack:
     if not args.inputs:
       print(
-          "Error: No archive file specified for extraction. Usage: xyz -u"
-          " archive.xyz [output_dir]"
+          "Error: No archive file specified for extraction. Usage: sardine -u"
+          " archive.sard [output_dir]"
       )
       sys.exit(1)
     archive_file = args.inputs[0]
@@ -297,7 +297,7 @@ def main():
   elif args.metadata:
     if not args.inputs:
       print(
-          "Error: No archive file specified. Usage: xyz -m archive.xyz"
+          "Error: No archive file specified. Usage: sardine -m archive.sard"
       )
       sys.exit(1)
     archive_file = args.inputs[0]
@@ -306,7 +306,7 @@ def main():
       not args.pack
       and len(args.inputs) == 1
       and not args.output
-      and (args.inputs[0].endswith(".xyz") or is_archive(args.inputs[0]))
+      and (args.inputs[0].endswith(".sard") or is_archive(args.inputs[0]))
   ):
     archive_file = args.inputs[0]
     list_archive(archive_file, verbose=args.verbose)
@@ -317,7 +317,7 @@ def main():
       sys.exit(1)
     inputs = args.inputs
     output = args.output
-    if not output and len(inputs) > 1 and (inputs[-1].endswith(".xyz") or not os.path.exists(inputs[-1])):
+    if not output and len(inputs) > 1 and (inputs[-1].endswith(".sard") or not os.path.exists(inputs[-1])):
       output = inputs[-1]
       inputs = inputs[:-1]
     create_archive(inputs, output, verbose=args.verbose)
