@@ -20,14 +20,14 @@ def create_archive(inputs, output_file, verbose=False):
       sys.exit(1)
   else:
     base_name = datetime.now().strftime("%Y-%m-%d")
-    default_name = f"{base_name}.xyz"
+    default_name = f"{base_name}.sard"
     if not os.path.exists(default_name):
       output_file = default_name
     else:
       counter = 1
-      while os.path.exists(f"{base_name}({counter}).xyz"):
+      while os.path.exists(f"{base_name}({counter}).sard"):
         counter += 1
-      output_file = f"{base_name}({counter}).xyz"
+      output_file = f"{base_name}({counter}).sard"
 
   items = []
   for path in inputs:
@@ -95,7 +95,7 @@ def create_archive(inputs, output_file, verbose=False):
   header_json = json.dumps(metadata).encode("utf-8")
   header_len = len(header_json)
 
-  # Write to .xyz archive
+  # Write to .sard archive
   with open(output_file, "wb") as out:
     # Store header length (4 bytes big-endian) followed by the JSON header
     out.write(header_len.to_bytes(4, byteorder="big"))
@@ -110,7 +110,7 @@ def create_archive(inputs, output_file, verbose=False):
     for m in metadata:
       print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
 
-def read_archive_metadata(archive_path):
+def read_archive_raw_header(archive_path):
   if not os.path.isfile(archive_path):
     print(f"Error: Archive '{archive_path}' does not exist or is not a file.")
     sys.exit(1)
@@ -122,14 +122,23 @@ def read_archive_metadata(archive_path):
       sys.exit(1)
 
     header_len = int.from_bytes(len_bytes, byteorder="big")
-    header_json = f.read(header_len).decode("utf-8")
+    header_bytes = f.read(header_len)
+    if len(header_bytes) < header_len:
+      print("Error: Invalid archive format.")
+      sys.exit(1)
+
     try:
-      metadata = json.loads(header_json)
+      header_json = header_bytes.decode("utf-8")
+      json.loads(header_json)
     except Exception:
       print("Error: Invalid archive format.")
       sys.exit(1)
 
-  return metadata
+  return header_json
+
+def read_archive_metadata(archive_path):
+  header_json = read_archive_raw_header(archive_path)
+  return json.loads(header_json)
 
 def is_archive(path):
   if not os.path.isfile(path):
@@ -160,10 +169,8 @@ def list_archive(archive_path, verbose=False):
       print(m["name"])
 
 def print_metadata(archive_path):
-  metadata = read_archive_metadata(archive_path)
-  for m in metadata:
-    checksum = f", SHA256: {m['sha256']}" if "sha256" in m else ""
-    print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']}{checksum})")
+  header_json = read_archive_raw_header(archive_path)
+  print(header_json)
 
 def extract_archive(archive_path, output_dir=None, verbose=False):
   if not os.path.isfile(archive_path):
@@ -236,7 +243,7 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
 def main():
   parser = argparse.ArgumentParser(
       description=(
-          "Simple CLI Archiver (.xyz)"
+          "SARDINE archiver (.sard)"
       ),
       add_help=False,
   )
@@ -287,8 +294,8 @@ def main():
   if args.unpack:
     if not args.inputs:
       print(
-          "Error: No archive file specified for extraction. Usage: xyz -u"
-          " archive.xyz [output_dir]"
+          "Error: No archive file specified for extraction. Usage: sardine -u"
+          " archive.sard [output_dir]"
       )
       sys.exit(1)
     archive_file = args.inputs[0]
@@ -297,7 +304,7 @@ def main():
   elif args.metadata:
     if not args.inputs:
       print(
-          "Error: No archive file specified. Usage: xyz -m archive.xyz"
+          "Error: No archive file specified. Usage: sardine -m archive.sard"
       )
       sys.exit(1)
     archive_file = args.inputs[0]
@@ -306,7 +313,7 @@ def main():
       not args.pack
       and len(args.inputs) == 1
       and not args.output
-      and (args.inputs[0].endswith(".xyz") or is_archive(args.inputs[0]))
+      and (args.inputs[0].endswith(".sard") or is_archive(args.inputs[0]))
   ):
     archive_file = args.inputs[0]
     list_archive(archive_file, verbose=args.verbose)
@@ -317,7 +324,7 @@ def main():
       sys.exit(1)
     inputs = args.inputs
     output = args.output
-    if not output and len(inputs) > 1 and (inputs[-1].endswith(".xyz") or not os.path.exists(inputs[-1])):
+    if not output and len(inputs) > 1 and (inputs[-1].endswith(".sard") or not os.path.exists(inputs[-1])):
       output = inputs[-1]
       inputs = inputs[:-1]
     create_archive(inputs, output, verbose=args.verbose)
