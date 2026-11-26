@@ -20,8 +20,10 @@ def test_default_archive_name(tmp_path, monkeypatch):
     source.write_bytes(b"Test")
 
     create_archive([str(source)], None)
+    assert (tmp_path / "2026-10-30.sard").is_file()
 
-    assert (tmp_path / "2026-10-30.xyz").is_file()
+    create_archive([str(source)], None, compression="lzw")
+    assert (tmp_path / "2026-10-30.sard.ine").is_file()
 
 
 # UT-14: Tryb verbose podczas pakowania
@@ -101,13 +103,13 @@ def test_default_name_collision(tmp_path, monkeypatch):
 
     base_name = datetime.now().strftime("%Y-%m-%d")
 
-    first_archive = tmp_path / f"{base_name}.xyz"
+    first_archive = tmp_path / f"{base_name}.sard"
     first_archive.write_bytes(b"Existing archive")
 
     # Tworzymy kolejne archiwum bez podawania nazwy
     create_archive([str(input_file)], None)
 
-    second_archive = tmp_path / f"{base_name}(1).xyz"
+    second_archive = tmp_path / f"{base_name}(1).sard"
 
     # Sprawdzamy nowa nazwe
     assert second_archive.is_file()

@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kompresja bezstratna: Huffman i LZW w Pythonie od podstaw</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elevated: #121931;
+      --bg-card: #17203d;
+      --bg-code: #0d1326;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --accent-3: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --font-mono: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 15% 15%, #16213e 0%, var(--bg) 55%, #070b16 100%);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      z-index: 100;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3));
+      transition: width 0.3s ease;
+    }
+
+    /* Deck Viewport */
+    .deck {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 32px 72px;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1220px;
+      height: 100%;
+      max-height: 720px;
+      background: linear-gradient(160deg, rgba(23, 32, 61, 0.92), rgba(14, 20, 40, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      padding: 40px 52px;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      animation: fadeSlide 0.28s ease-out;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.992);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .slide::before {
+      content: "";
+      position: absolute;
+      top: -120px;
+      right: -120px;
+      width: 320px;
+      height: 320px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.12), transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Header & Footer inside Slide */
+    .slide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+      flex-shrink: 0;
+    }
+
+    .slide-tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .slide-tag.lzw {
+      color: var(--accent-3);
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.3);
+    }
+
+    .slide-tag.huffman {
+      color: var(--accent-2);
+      background: rgba(129, 140, 248, 0.14);
+      border-color: rgba(129, 140, 248, 0.32);
+    }
+
+    .slide-num {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    h1 {
+      font-size: 2.75rem;
+      line-height: 1.15;
+      margin: 0 0 16px;
+      background: linear-gradient(120deg, #ffffff 20%, var(--accent) 70%, var(--accent-2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    h2 {
+      font-size: 1.85rem;
+      margin: 0 0 18px;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      font-size: 1.12rem;
+      margin: 0 0 10px;
+      color: var(--accent);
+    }
+
+    p {
+      font-size: 1.03rem;
+      line-height: 1.55;
+      color: var(--text);
+      margin: 0 0 12px;
+    }
+
+    .subtitle {
+      font-size: 1.25rem;
+      color: var(--text-muted);
+      max-width: 780px;
+      line-height: 1.5;
+    }
+
+    ul, ol {
+      margin: 0;
+      padding-left: 22px;
+    }
+
+    li {
+      font-size: 1rem;
+      line-height: 1.5;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    li strong {
+      color: #ffffff;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      background: rgba(15, 23, 42, 0.8);
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.48;
+      color: #e2e8f0;
+      overflow-x: auto;
+    }
+
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #38bdf8; }
+    .num { color: #fbbf24; }
+    .cm { color: #64748b; font-style: italic; }
+    .str { color: #34d399; }
+
+    /* Grid Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .grid-2-wide {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .card.accent {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .card.purple {
+      border-color: rgba(129, 140, 248, 0.35);
+      background: rgba(129, 140, 248, 0.07);
+    }
+
+    .card.green {
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.06);
+    }
+
+    .formula {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      text-align: center;
+      padding: 12px 16px;
+      background: var(--bg-code);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      color: #f8fafc;
+      margin: 10px 0;
+    }
+
+    .callout {
+      padding: 12px 16px;
+      border-left: 4px solid var(--warn);
+      background: rgba(251, 191, 36, 0.08);
+      border-radius: 0 10px 10px 0;
+      font-size: 0.95rem;
+      margin-top: 10px;
+    }
+
+    .callout.info {
+      border-left-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.84rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .badge {
+      font-size: 0.85rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    /* Bottom Navigation */
+    .nav-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      z-index: 120;
+    }
+
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .nav-counter {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      padding: 0 8px;
+      min-width: 64px;
+      text-align: center;
+    }
+
+    /* Overview Modal */
+    .overview-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 11, 22, 0.94);
+      z-index: 200;
+      padding: 36px;
+      overflow-y: auto;
+    }
+
+    .overview-overlay.open {
+      display: block;
+    }
+
+    .overview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 1220px;
+      margin: 0 auto 24px;
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+
+    .overview-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .overview-item:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .overview-item.current {
+      border-color: var(--accent-3);
+      box-shadow: 0 0 0 1px var(--accent-3);
+    }
+
+    .overview-item-num {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .overview-item-title {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    /* Print / PDF export */
+    @media print {
+      body {
+        background: #0b1020 !important;
+        overflow: visible !important;
+      }
+      .progress-track, .nav-bar, .overview-overlay {
+        display: none !important;
+      }
+      .deck {
+        display: block;
+        padding: 0;
+        height: auto;
+        width: auto;
+      }
+      .slide {
+        display: flex !important;
+        page-break-after: always;
+        break-after: page;
+        max-width: none;
+        max-height: none;
+        height: 100vh;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <main class="deck" id="deck">
+    <!-- SLAJD 1: TYTUŁOWY -->
+    <section class="slide active" data-title="Strona tytułowa">
+      <div class="slide-header">
+        <span class="slide-tag">Teoria &amp; Implementacja od podstaw</span>
+        <span class="slide-num">01 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h1>Algorytmy kompresji bezstratnej:<br>Huffman oraz LZW</h1>
+        <p class="subtitle">
+          Podstawy teoretyczne oraz autorska implementacja w języku Python bez użycia gotowych bibliotek kompresji i wbudowanych struktur pomocniczych.
+        </p>
+        <div class="badge-row">
+          <span class="badge">Kodowanie entropijne (Huffman)</span>
+          <span class="badge">Kodowanie słownikowe (LZW)</span>
+          <span class="badge">Własny strumień bitowy MSB-first</span>
+          <span class="badge">Brak <code>dict</code>, <code>heapq</code>, <code>Counter</code>, <code>len</code>, <code>append</code></span>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; color:var(--text-muted); font-size:0.86rem;">
+        <span>Moduł: <code>compression/huffman.py</code>, <code>compression/lzw.py</code>, <code>compression/bitstream.py</code></span>
+        <span>Nawigacja: ← → / Spacja / <code>O</code> (przegląd)</span>
+      </div>
+    </section>
+
+    <!-- SLAJD 2: PLAN PREZENTACJI -->
+    <section class="slide" data-title="Plan prezentacji">
+      <div class="slide-header">
+        <span class="slide-tag">Agenda</span>
+        <span class="slide-num">02 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Plan prezentacji</h2>
+        <div class="grid-2">
+          <div class="card accent">
+            <h3>1. Część teoretyczna i fundamenty</h3>
+            <ul>
+              <li>Istota kompresji bezstratnej i rodzaje redundancji</li>
+              <li>Entropia Shannona jako granica kompresji</li>
+              <li>Dlaczego „bez gotowych funkcji” i własny <code>bitstream.py</code></li>
+            </ul>
+          </div>
+          <div class="card purple">
+            <h3>2. Algorytm Huffmana</h3>
+            <ul>
+              <li>Teoria kodowania prefiksowego i drzewo binarne</li>
+              <li>Przykład krok po kroku</li>
+              <li>Implementacja: <code>MinHeap</code>, iteracyjny DFS i serializacja pre-order</li>
+            </ul>
+          </div>
+          <div class="card green">
+            <h3>3. Algorytm LZW (Lempel-Ziv-Welch)</h3>
+            <ul>
+              <li>Adaptacyjne kodowanie słownikowe i przypadek <code>KwKwK</code></li>
+              <li>Drzewo prefiksowe Trie na tablicach równoległych</li>
+              <li>Zmienna szerokość bitowa (9–12 bitów) i <code>CLEAR_CODE</code></li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>4. Zestawienie i wnioski</h3>
+            <ul>
+              <li>Porównanie teoretyczne i złożoność obu podejść</li>
+              <li>Kiedy sprawdza się Huffman, a kiedy LZW?</li>
+              <li>Podsumowanie architektoniczne</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 3: TEORIA KOMPRESJI BEZSTRATNEJ -->
+    <section class="slide" data-title="Teoria kompresji bezstratnej">
+      <div class="slide-header">
+        <span class="slide-tag">Teoria informacji</span>
+        <span class="slide-num">03 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Podstawy teoretyczne kompresji bezstratnej</h2>
+        <p>
+          <strong>Kompresja bezstratna</strong> polega na zakodowaniu ciągu danych <em>x</em> w krótszą reprezentację <em>C(x)</em> tak, aby dekoder <em>D</em> odtworzył dane z dokładnością co do bita: <code>D(C(x)) == x</code>.
+        </p>
+        <div class="formula">
+          H(X) = − ∑ p(x<sub>i</sub>) · log<sub>2</sub> p(x<sub>i</sub>) &nbsp;&nbsp;[bitów / symbol]
+        </div>
+        <div class="grid-2" style="margin-top:12px;">
+          <div class="card purple">
+            <h3>Redundancja statystyczna (Huffman)</h3>
+            <p>
+              Występuje, gdy symbole nie pojawiają się z jednakowym prawdopodobieństwem (np. spacja i litera <code>e</code> w tekście występują znacznie częściej niż <code>z</code>).
+            </p>
+            <p style="color:var(--text-muted); font-size:0.92rem; margin:0;">
+              <strong>Rozwiązanie:</strong> przypisanie zmiennej długości kodów pojedynczym symbolom.
+            </p>
+          </div>
+          <div class="card green">
+            <h3>Redundancja sekwencyjna (LZW)</h3>
+            <p>
+              Występuje, gdy w danych powtarzają się całe ciągi znaków lub wzorce (np. słowa kluczowe kodu, nagłówki, powtarzalne sekwencje bajtów).
+            </p>
+            <p style="color:var(--text-muted); font-size:0.92rem; margin:0;">
+              <strong>Rozwiązanie:</strong> zastępowanie całych fraz krótkimi indeksami ze słownika.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 4: FUNDAMENTY "OD ZERA" (BITSTREAM) -->
+    <section class="slide" data-title="Fundamenty bez gotowych bibliotek">
+      <div class="slide-header">
+        <span class="slide-tag">Warstwa niskopoziomowa</span>
+        <span class="slide-num">04 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Implementacja „od zera” — moduł <code>bitstream.py</code></h2>
+        <p>
+          W rdzeniu algorytmów zrezygnowano z gotowych narzędzi (<code>zlib</code>, <code>heapq</code>, <code>Counter</code>, <code>dict</code>, <code>sorted</code>, <code>len</code>, <code>range</code>, <code>.append</code>). Cała obsługa pamięci i bitów opiera się na czterech własnych prymitywach:
+        </p>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="card">
+            <ul>
+              <li><code>seq_len(seq)</code> — wyznacza długość sekwencji pętlą <code>for _ in seq</code> zamiast wbudowanego <code>len()</code>.</li>
+              <li><code>ByteBuffer</code> — bufor oparty na <code>bytearray</code> z ręcznym podwajaniem pojemności (<code>capacity * 2</code>) i kopiowaniem bajtów zamiast <code>.append()</code>.</li>
+              <li><code>BitWriter</code> / <code>BitReader</code> — zapis i odczyt pojedynczych bitów oraz pól bitowych w kolejności <strong>MSB-first</strong>; <code>flush()</code> dopełnia ostatni bajt zerami.</li>
+              <li><code>write_vlq</code> / <code>read_vlq</code> — nagłówek rozmiaru danych w formacie <strong>VLQ (base-128)</strong>: 7 bitów danych + bit kontynuacji <code>0x80</code> (limit 64-bitowy).</li>
+            </ul>
+          </div>
+          <div>
+            <pre><span class="kw">def</span> <span class="fn">write_bit</span>(self, bit):
+    self.current_byte = (self.current_byte &lt;&lt; <span class="num">1</span>) | (bit &amp; <span class="num">1</span>)
+    self.bit_count += <span class="num">1</span>
+    <span class="kw">if</span> self.bit_count == <span class="num">8</span>:
+        self.buffer.add(self.current_byte)
+        self.current_byte = <span class="num">0</span>
+        self.bit_count = <span class="num">0</span>
+
+<span class="kw">def</span> <span class="fn">write_vlq</span>(buffer, value):
+    <span class="kw">while True</span>:
+        byte = value &amp; <span class="num">0x7F</span>
+        value = value &gt;&gt; <span class="num">7</span>
+        <span class="kw">if</span> value &gt; <span class="num">0</span>:
+            buffer.add(byte | <span class="num">0x80</span>)
+        <span class="kw">else</span>:
+            buffer.add(byte)
+            <span class="kw">break</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 5: HUFFMAN - TEORIA -->
+    <section class="slide" data-title="Algorytm Huffmana — teoria">
+      <div class="slide-header">
+        <span class="slide-tag huffman">Algorytm Huffmana</span>
+        <span class="slide-num">05 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Kodowanie Huffmana — założenia teoretyczne</h2>
+        <div class="grid-2">
+          <div class="card purple">
+            <h3>Własność prefiksowa</h3>
+            <p>
+              Kod Huffmana jest <strong>kodem bezprefiksowym</strong> (ang. <em>prefix-free code</em>): żaden kod symbolu nie stanowi początku kodu innego symbolu.
+            </p>
+            <p>
+              Dzięki temu strumień bitów można dekodować jednoznacznie bit po bicie, bez znaków rozdzielających, schodząc od korzenia drzewa do liścia.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Algorytm zachłanny (1952)</h3>
+            <ol>
+              <li>Zlicz częstość występowania każdego bajtu (<code>0..255</code>).</li>
+              <li>Utwórz liść dla każdego symbolu o częstości &gt; 0.</li>
+              <li>Powtarzaj, aż zostanie 1 drzewo: pobierz <strong>dwa węzły o najmniejszej wadze</strong>, połącz je w nowy węzeł wewnętrzny o wadze równej ich sumie.</li>
+              <li>Przypisz krawędziom lewym bit <code>0</code>, a prawym bit <code>1</code>.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="callout info">
+          <strong>Złożoność czasowa:</strong> budowa drzewa dla <em>k</em> ≤ 256 unikalnych bajtów zajmuje <code>O(k log k)</code>, a kodowanie i dekodowanie <em>n</em> bajtów jest liniowe: <code>O(n · L<sub>avg</sub>)</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 6: HUFFMAN - PRZYKŁAD KROK PO KROKU -->
+    <section class="slide" data-title="Huffman — przykład krok po kroku">
+      <div class="slide-header">
+        <span class="slide-tag huffman">Algorytm Huffmana</span>
+        <span class="slide-num">06 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Przykład działania dla ciągu <code>"ABRACADABRA"</code> (11 B = 88 bitów)</h2>
+        <div class="grid-2-wide">
+          <div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Częstość</th>
+                  <th>Kod Huffmana</th>
+                  <th>Bity łącznie</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>'A'</code></td><td>5</td><td><code>0</code> (1 bit)</td><td>5</td></tr>
+                <tr><td><code>'R'</code></td><td>2</td><td><code>10</code> (2 bity)</td><td>4</td></tr>
+                <tr><td><code>'B'</code></td><td>2</td><td><code>110</code> (3 bity)</td><td>6</td></tr>
+                <tr><td><code>'C'</code></td><td>1</td><td><code>1110</code> (4 bity)</td><td>4</td></tr>
+                <tr><td><code>'D'</code></td><td>1</td><td><code>1111</code> (4 bity)</td><td>4</td></tr>
+              </tbody>
+            </table>
+            <p style="margin-top:14px; font-size:0.95rem;">
+              <strong>Wynik:</strong> zakodowanie samych danych wymaga tylko <strong>23 bitów</strong> (zamiast 88 bitów w ASCII — redukcja o 73,9% dla samego ładunku, plus narzut nagłówka z drzewem).
+            </p>
+          </div>
+          <div class="card" style="display:flex; justify-content:center; align-items:center; padding:12px;">
+            <svg viewBox="0 0 360 280" width="100%" height="260" aria-label="Drzewo Huffmana dla ABRACADABRA">
+              <defs>
+                <style>
+                  .edge { stroke: #64748b; stroke-width: 2; }
+                  .elabel { fill: #38bdf8; font-family: monospace; font-size: 13px; font-weight: bold; }
+                  .inode { fill: #1e293b; stroke: #818cf8; stroke-width: 2; }
+                  .lnode { fill: #0f172a; stroke: #34d399; stroke-width: 2; }
+                  .ntext { fill: #f8fafc; font-family: monospace; font-size: 12px; text-anchor: middle; dominant-baseline: central; }
+                </style>
+              </defs>
+              <!-- Edges -->
+              <line x1="160" y1="30" x2="75" y2="90" class="edge"/>
+              <line x1="160" y1="30" x2="240" y2="90" class="edge"/>
+              <text x="108" y="54" class="elabel">0</text>
+              <text x="206" y="54" class="elabel">1</text>
+
+              <line x1="240" y1="90" x2="180" y2="155" class="edge"/>
+              <line x1="240" y1="90" x2="290" y2="155" class="edge"/>
+              <text x="200" y="120" class="elabel">0</text>
+              <text x="272" y="120" class="elabel">1</text>
+
+              <line x1="290" y1="155" x2="245" y2="215" class="edge"/>
+              <line x1="290" y1="155" x2="325" y2="215" class="edge"/>
+              <text x="256" y="185" class="elabel">0</text>
+              <text x="315" y="185" class="elabel">1</text>
+
+              <line x1="325" y1="215" x2="295" y2="260" class="edge"/>
+              <line x1="325" y1="215" x2="350" y2="260" class="edge"/>
+              <text x="298" y="240" class="elabel">0</text>
+              <text x="344" y="240" class="elabel">1</text>
+
+              <!-- Nodes -->
+              <circle cx="160" cy="30" r="18" class="inode"/><text x="160" y="30" class="ntext">11</text>
+              <rect x="51" y="74" width="48" height="32" rx="8" class="lnode"/><text x="75" y="90" class="ntext">A:5</text>
+
+              <circle cx="240" cy="90" r="17" class="inode"/><text x="240" y="90" class="ntext">6</text>
+              <rect x="156" y="139" width="48" height="32" rx="8" class="lnode"/><text x="180" y="155" class="ntext">R:2</text>
+
+              <circle cx="290" cy="155" r="16" class="inode"/><text x="290" y="155" class="ntext">4</text>
+              <rect x="221" y="199" width="48" height="32" rx="8" class="lnode"/><text x="245" y="215" class="ntext">B:2</text>
+
+              <circle cx="325" cy="215" r="15" class="inode"/><text x="325" y="215" class="ntext">2</text>
+              <rect x="273" y="245" width="42" height="28" rx="7" class="lnode"/><text x="294" y="259" class="ntext">C:1</text>
+              <rect x="321" y="245" width="42" height="28" rx="7" class="lnode"/><text x="342" y="259" class="ntext">D:1</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 7: HUFFMAN - MINHEAP I BUDOWA DRZEWA -->
+    <section class="slide" data-title="Huffman — własny MinHeap">
+      <div class="slide-header">
+        <span class="slide-tag huffman">Implementacja: huffman.py</span>
+        <span class="slide-num">07 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Własny kopiec binarny <code>MinHeap</code> i budowa drzewa</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Struktura bez <code>heapq</code> i <code>Counter</code></h3>
+            <ul>
+              <li><strong>Tablica częstości:</strong> stała lista <code>[0] * 256</code> indeksowana wartością bajtu.</li>
+              <li><strong>Kopiec <code>MinHeap(512)</code>:</strong> drzewo Huffmana o 256 liściach ma maksymalnie 511 węzłów — stała alokacja bez rozszerzania.</li>
+              <li><strong>Determinizm:</strong> funkcja <code>_is_smaller(a, b)</code> porównuje najpierw <code>frequency</code>, a przy remisie <code>order</code> (kolejność utworzenia węzła).</li>
+              <li><strong>Przesiewanie:</strong> indeksy rodzica i dzieci liczone bitowo: <code>(i - 1) &gt;&gt; 1</code> oraz <code>(i &lt;&lt; 1) + 1</code>.</li>
+            </ul>
+          </div>
+          <div>
+            <pre><span class="kw">class</span> <span class="fn">MinHeap</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, capacity=<span class="num">512</span>):
+        self.items = [<span class="kw">None</span>] * capacity
+        self.size = <span class="num">0</span>
+
+    <span class="kw">def</span> <span class="fn">_is_smaller</span>(self, a, b):
+        <span class="kw">if</span> a.frequency != b.frequency:
+            <span class="kw">return</span> a.frequency &lt; b.frequency
+        <span class="kw">return</span> a.order &lt; b.order
+
+    <span class="kw">def</span> <span class="fn">_sift_up</span>(self, index):
+        <span class="kw">while</span> index &gt; <span class="num">0</span>:
+            parent = (index - <span class="num">1</span>) &gt;&gt; <span class="num">1</span>
+            <span class="kw">if</span> self._is_smaller(self.items[index],
+                                self.items[parent]):
+                <span class="cm"># zamiana elementów</span>
+                ...
+                index = parent
+            <span class="kw">else</span>:
+                <span class="kw">break</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 8: HUFFMAN - GENEROWANIE KODÓW I SERIALIZACJA -->
+    <section class="slide" data-title="Huffman — kody i serializacja">
+      <div class="slide-header">
+        <span class="slide-tag huffman">Implementacja: huffman.py</span>
+        <span class="slide-num">08 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Generowanie kodów (DFS) i format strumienia</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Iteracyjne wyznaczanie kodów</h3>
+            <ul>
+              <li>Funkcja <code>_generate_codes(root)</code> nie używa rekurencji ani słowników <code>dict</code>.</li>
+              <li>Wykorzystuje trzy ręczne stosy (<code>stack_nodes</code>, <code>stack_codes</code>, <code>stack_lengths</code>) o rozmiarze <code>512</code>.</li>
+              <li>Wynikiem są dwie tablice o długości 256: <code>code_bits[byte]</code> i <code>code_lengths[byte]</code>.</li>
+              <li><strong>Przypadek 1 symbolu:</strong> gdy <code>root.symbol != -1</code>, w strumieniu nie zapisuje się bitów danych — wystarczy rozmiar VLQ i pojedynczy liść w drzewie!</li>
+            </ul>
+          </div>
+          <div class="card purple">
+            <h3>Serializacja drzewa (Pre-order)</h3>
+            <p>Drzewo zapisywane jest bezpośrednio w strumieniu bitowym przed danymi:</p>
+            <ul>
+              <li>Bit <code>0</code> &rarr; węzeł wewnętrzny (następują lewe i prawe poddrzewo).</li>
+              <li>Bit <code>1</code> + <code>8 bitów</code> symbolu &rarr; liść drzewa.</li>
+            </ul>
+            <div class="formula" style="font-size:0.95rem;">
+              [VLQ: rozmiar] + [Drzewo pre-order] + [Zakodowane bity]
+            </div>
+            <p style="font-size:0.88rem; color:var(--text-muted); margin:0;">
+              <strong>Bezpieczeństwo:</strong> dekoder odrzuca uszkodzone strumienie z liczbą węzłów wewnętrznych &gt; 255 oraz ogranicza wstępną alokację bufora do 64 KB.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 9: LZW - TEORIA -->
+    <section class="slide" data-title="Algorytm LZW — teoria">
+      <div class="slide-header">
+        <span class="slide-tag lzw">Algorytm LZW</span>
+        <span class="slide-num">09 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Algorytm LZW (Lempel-Ziv-Welch) — teoria</h2>
+        <p>
+          Opracowany przez Terry'ego Welcha (1984) jako ulepszenie LZ78. Jest to <strong>jednoprzebiegowy, adaptacyjny algorytm słownikowy</strong>, który nie zapisuje słownika w pliku wyjściowym.
+        </p>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="card green">
+            <h3>Zasada działania kompresji</h3>
+            <ol>
+              <li>Słownik startuje z 256 pojedynczymi bajtami (<code>0..255</code>).</li>
+              <li>Utrzymuj najdłuższy dopasowany prefiks <code>W</code> (początkowo pierwszy bajt).</li>
+              <li>Czytaj kolejny bajt <code>c</code>:
+                <ul>
+                  <li>Jeśli <code>W + c</code> jest w słowniku &rarr; <code>W = W + c</code>.</li>
+                  <li>W przeciwnym razie: wypisz kod dla <code>W</code>, dodaj <code>W + c</code> do słownika i ustaw <code>W = c</code>.</li>
+                </ul>
+              </li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>Parametry naszej implementacji</h3>
+            <ul>
+              <li><code>CLEAR_CODE = 256</code> — specjalny kod czyszczący słownik.</li>
+              <li><code>FIRST_FREE_CODE = 257</code> — pierwszy kod dla fraz 2-bajtowych.</li>
+              <li><code>MIN_BITS = 9</code>, <code>MAX_BITS = 12</code> — kody rosną dynamicznie z 9 do 12 bitów.</li>
+              <li><code>MAX_DICT_SIZE = 4096</code> (2<sup>12</sup>) — po zapełnieniu słownika wysyłany jest <code>CLEAR_CODE</code> i słownik wraca do stanu początkowego.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 10: LZW - PRZYKŁAD I PRZYPADEK KWKWK -->
+    <section class="slide" data-title="LZW — przykład i przypadek KwKwK">
+      <div class="slide-header">
+        <span class="slide-tag lzw">Algorytm LZW</span>
+        <span class="slide-num">10 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Ślad algorytmu dla <code>"ABABABA"</code> oraz przypadek <code>KwKwK</code></h2>
+        <div class="grid-2">
+          <div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Bieżące W</th>
+                  <th>Następny c</th>
+                  <th>Wyjście</th>
+                  <th>Nowy wpis</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>A</code></td><td><code>B</code></td><td><code>65 ('A')</code></td><td><code>257: AB</code></td></tr>
+                <tr><td><code>B</code></td><td><code>A</code></td><td><code>66 ('B')</code></td><td><code>258: BA</code></td></tr>
+                <tr><td><code>A</code></td><td><code>B</code> &rarr; <code>AB</code></td><td>—</td><td>—</td></tr>
+                <tr><td><code>AB</code></td><td><code>A</code></td><td><code>257 ('AB')</code></td><td><code>259: ABA</code></td></tr>
+                <tr><td><code>A</code></td><td><code>B</code> &rarr; <code>AB</code></td><td>—</td><td>—</td></tr>
+                <tr><td><code>AB</code></td><td><em>koniec</em></td><td><code>257 ('AB')</code></td><td>—</td></tr>
+              </tbody>
+            </table>
+            <p style="font-size:0.9rem; color:var(--text-muted); margin-top:10px;">
+              7 bajtów (56 bitów) skompresowane do 4 kodów 9-bitowych (36 bitów).
+            </p>
+          </div>
+          <div class="card" style="border-color: rgba(251, 191, 36, 0.4);">
+            <h3 style="color:var(--warn);">Przypadek szczególny: <code>KwKwK</code></h3>
+            <p style="font-size:0.94rem;">
+              Dekoder dodaje nowy wpis do słownika z <strong>opóźnieniem o 1 krok</strong> względem enkodera. Gdy na wejściu pojawi się wzorzec postaci <code>K + w + K + w + K</code>, enkoder potrafi wyemitować kod <code>next_code</code>, zanim dekoder zdąży go zapisać!
+            </p>
+            <pre style="font-size:0.78rem;"><span class="kw">if</span> code &lt; next_code:
+    ... <span class="cm"># normalny przypadek</span>
+<span class="kw">elif</span> code == next_code <span class="kw">and</span> prev_code != -<span class="num">1</span>:
+    <span class="cm"># KwKwK: poprzednia fraza + jej pierwszy bajt</span>
+    stack[<span class="num">0</span>] = prev_first_byte
+    stack_len = <span class="num">1</span>
+    k = prev_code</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 11: LZW - TRIE NA TABLICACH RÓWNOLEGŁYCH -->
+    <section class="slide" data-title="LZW — drzewo Trie bez dict">
+      <div class="slide-header">
+        <span class="slide-tag lzw">Implementacja: lzw.py</span>
+        <span class="slide-num">11 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Słownik kompresji: drzewo Trie na tablicach równoległych</h2>
+        <p>
+          Zamiast wbudowanego słownika <code>dict[(code, byte)]</code>, klasa <code>LZWCompressionDict</code> wykorzystuje reprezentację <strong>Left-Child Right-Sibling (LCRS)</strong> na trzech tablicach o rozmiarze <code>4096</code>:
+        </p>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="card">
+            <ul>
+              <li><code>first_child[parent]</code> — indeks pierwszego dziecka danego kodu (lub <code>-1</code>).</li>
+              <li><code>next_sibling[code]</code> — lista jednokierunkowa pozostałych dzieci tego samego rodzica.</li>
+              <li><code>node_byte[code]</code> — ostatni bajt frazy reprezentowanej przez <code>code</code>.</li>
+              <li><code>reset()</code> — zeruje <code>first_child</code> i <code>next_sibling</code> wyłącznie dla indeksów <code>0..next_code - 1</code>.</li>
+            </ul>
+          </div>
+          <div class="card green" style="display:flex; flex-direction:column; justify-content:center; align-items:center;">
+            <svg viewBox="0 0 360 190" width="100%" height="175" aria-label="Reprezentacja LCRS Trie">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+                </marker>
+                <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+                </marker>
+              </defs>
+              <rect x="20" y="20" width="95" height="36" rx="8" fill="#1e293b" stroke="#818cf8" stroke-width="2"/>
+              <text x="67" y="42" fill="#f8fafc" font-family="monospace" font-size="12" text-anchor="middle">kod 65 ('A')</text>
+
+              <line x1="67" y1="56" x2="67" y2="108" stroke="#34d399" stroke-width="2" marker-end="url(#arrG)"/>
+              <text x="74" y="88" fill="#34d399" font-family="monospace" font-size="11">first_child</text>
+
+              <rect x="18" y="114" width="100" height="44" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="2"/>
+              <text x="68" y="133" fill="#f8fafc" font-family="monospace" font-size="11" text-anchor="middle">257: 'B'</text>
+              <text x="68" y="149" fill="#94a3b8" font-family="monospace" font-size="10" text-anchor="middle">(fraza "AB")</text>
+
+              <line x1="118" y1="136" x2="194" y2="136" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+              <text x="156" y="128" fill="#38bdf8" font-family="monospace" font-size="11" text-anchor="middle">next_sibling</text>
+
+              <rect x="200" y="114" width="115" height="44" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+              <text x="257" y="133" fill="#f8fafc" font-family="monospace" font-size="11" text-anchor="middle">261: 'C'</text>
+              <text x="257" y="149" fill="#94a3b8" font-family="monospace" font-size="10" text-anchor="middle">(fraza "AC")</text>
+            </svg>
+            <p style="font-size:0.82rem; color:var(--text-muted); margin:4px 0 0; text-align:center;">
+              Zero obiektów węzłów w pętli — wyłącznie indeksy całkowite w prealokowanych tablicach.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 12: LZW - DEKOMPRESJA I SZEROKOŚĆ BITOWA -->
+    <section class="slide" data-title="LZW — dekompresja i szerokość bitowa">
+      <div class="slide-header">
+        <span class="slide-tag lzw">Implementacja: lzw.py</span>
+        <span class="slide-num">12 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Dekompresja i synchronizacja szerokości bitowej</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Odtwarzanie fraz bez konkatenacji</h3>
+            <ul>
+              <li>Dekoder przechowuje słownik jako dwie płaskie tablice o rozmiarze <code>4096</code>: <code>prefix[code]</code> (poprzedni kod lub <code>-1</code>) oraz <code>char[code]</code> (ostatni bajt).</li>
+              <li>Cofając się po <code>prefix[k]</code>, zapisuje bajty na stosie <code>stack[4096]</code>, a następnie wypisuje je od końca do <code>ByteBuffer</code>.</li>
+              <li>Unika kosztownego tworzenia obiektów <code>bytes</code> przy każdym wpisie słownika.</li>
+            </ul>
+          </div>
+          <div class="card green">
+            <h3>Zmiana szerokości bitowej (9 &rarr; 12 bitów)</h3>
+            <p style="font-size:0.94rem;">
+              Enkoder i dekoder muszą zwiększać <code>bit_width</code> dokładnie w tym samym momencie strumienia:
+            </p>
+            <ul>
+              <li><strong>Enkoder:</strong> zwiększa <code>bit_width</code>, gdy <code>dictionary.next_code &gt; limit</code> (np. po dodaniu kodu 512).</li>
+              <li><strong>Dekoder:</strong> dodaje wpis o krok później, więc zwiększa <code>bit_width</code>, gdy <code>next_code == limit</code>.</li>
+              <li><strong><code>CLEAR_CODE (256)</code>:</strong> przywraca <code>next_code = 257</code>, <code>bit_width = 9</code>, <code>prev_code = -1</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAJD 13: PORÓWNANIE HUFFMAN VS LZW -->
+    <section class="slide" data-title="Porównanie: Huffman vs LZW">
+      <div class="slide-header">
+        <span class="slide-tag">Analiza porównawcza</span>
+        <span class="slide-num">13 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Porównanie teoretyczne i implementacyjne</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Cecha</th>
+              <th>Kodowanie Huffmana (<code>huffman.py</code>)</th>
+              <th>Algorytm LZW (<code>lzw.py</code>)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Model kompresji</strong></td>
+              <td>Statystyczny (kodowanie entropijne symboli)</td>
+              <td>Słownikowy, adaptacyjny (kodowanie fraz)</td>
+            </tr>
+            <tr>
+              <td><strong>Liczba przebiegów</strong></td>
+              <td>2 przebiegi (zliczanie częstości + kodowanie)</td>
+              <td>1 przebieg (słownik budowany w locie)</td>
+            </tr>
+            <tr>
+              <td><strong>Narzut nagłówka</strong></td>
+              <td>Rozmiar VLQ + zserializowane drzewo pre-order</td>
+              <td>Wyłącznie rozmiar VLQ (brak słownika w pliku)</td>
+            </tr>
+            <tr>
+              <td><strong>Struktury danych</strong></td>
+              <td>Tablica częstości, <code>MinHeap(512)</code>, stosy DFS</td>
+              <td>Trie LCRS (<code>4096</code>), tablice <code>prefix/char/stack</code></td>
+            </tr>
+            <tr>
+              <td><strong>Mocna strona</strong></td>
+              <td>Nierównomierny rozkład bajtów, krótkie symbole</td>
+              <td>Powtarzające się wzorce, tekst, kod źródłowy, logi</td>
+            </tr>
+            <tr>
+              <td><strong>Ograniczenie</strong></td>
+              <td>Min. 1 bit/bajt; ignoruje korelacje między bajtami</td>
+              <td>Dla danych losowych kody 9-bitowe zwiększają rozmiar (~12,5%)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLAJD 14: PODSUMOWANIE -->
+    <section class="slide" data-title="Podsumowanie">
+      <div class="slide-header">
+        <span class="slide-tag">Wnioski</span>
+        <span class="slide-num">14 / 14</span>
+      </div>
+      <div class="slide-body">
+        <h2>Podsumowanie i wnioski</h2>
+        <div class="grid-3">
+          <div class="card accent">
+            <h3>Pełna niezależność</h3>
+            <p style="font-size:0.95rem;">
+              Oba algorytmy działają bez zewnętrznych bibliotek i wbudowanych skrótów (<code>dict</code>, <code>heapq</code>, <code>Counter</code>, <code>len</code>, <code>append</code>), operując bezpośrednio na bitach i prealokowanych tablicach.
+            </p>
+          </div>
+          <div class="card purple">
+            <h3>Różne źródła zysku</h3>
+            <p style="font-size:0.95rem;">
+              <strong>Huffman</strong> redukuje nadmiarowość statystyczną pojedynczych bajtów, natomiast <strong>LZW</strong> wykorzystuje powtarzalność całych sekwencji bajtów w jednym przebiegu.
+            </p>
+          </div>
+          <div class="card green">
+            <h3>Synergia w praktyce</h3>
+            <p style="font-size:0.95rem;">
+              Współczesne standardy kompresji (np. <strong>DEFLATE</strong> w ZIP/gzip/PNG) łączą oba podejścia: najpierw kodowanie słownikowe (LZ), a następnie kodowanie entropijne (Huffman).
+            </p>
+          </div>
+        </div>
+        <div class="callout info" style="margin-top:22px;">
+          <strong>Dziękujemy za uwagę!</strong> &nbsp;Pliki źródłowe pozostały nienaruszone: <code>compression/bitstream.py</code>, <code>compression/huffman.py</code>, <code>compression/lzw.py</code>.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navigation Controls -->
+  <nav class="nav-bar" aria-label="Nawigacja slajdów">
+    <button class="nav-btn" id="prevBtn" title="Poprzedni slajd (←)">← Poprzedni</button>
+    <span class="nav-counter" id="slideCounter">1 / 14</span>
+    <button class="nav-btn" id="nextBtn" title="Następny slajd (→ / Spacja)">Następny →</button>
+    <button class="nav-btn" id="overviewBtn" title="Przegląd slajdów (O)">Siatka</button>
+    <button class="nav-btn" id="fsBtn" title="Pełny ekran (F)">Pełny ekran</button>
+  </nav>
+
+  <!-- Slide Overview Modal -->
+  <div class="overview-overlay" id="overviewOverlay">
+    <div class="overview-header">
+      <h2 style="margin:0;">Przegląd slajdów</h2>
+      <button class="nav-btn" id="closeOverviewBtn">Zamknij (Esc)</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const progressFill = document.getElementById('progressFill');
+    const slideCounter = document.getElementById('slideCounter');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const overviewBtn = document.getElementById('overviewBtn');
+    const fsBtn = document.getElementById('fsBtn');
+    const overviewOverlay = document.getElementById('overviewOverlay');
+    const overviewGrid = document.getElementById('overviewGrid');
+    const closeOverviewBtn = document.getElementById('closeOverviewBtn');
+
+    let currentIndex = 0;
+
+    function renderOverview() {
+      overviewGrid.innerHTML = '';
+      slides.forEach((slide, idx) => {
+        const item = document.createElement('div');
+        item.className = 'overview-item' + (idx === currentIndex ? ' current' : '');
+        const num = document.createElement('div');
+        num.className = 'overview-item-num';
+        num.textContent = `Slajd ${String(idx + 1).padStart(2, '0')}`;
+        const title = document.createElement('div');
+        title.className = 'overview-item-title';
+        title.textContent = slide.dataset.title || `Slajd ${idx + 1}`;
+        item.appendChild(num);
+        item.appendChild(title);
+        item.addEventListener('click', () => {
+          goToSlide(idx);
+          toggleOverview(false);
+        });
+        overviewGrid.appendChild(item);
+      });
+    }
+
+    function goToSlide(index) {
+      if (index < 0 || index >= slides.length) return;
+      slides[currentIndex].classList.remove('active');
+      currentIndex = index;
+      slides[currentIndex].classList.add('active');
+
+      slideCounter.textContent = `${currentIndex + 1} / ${slides.length}`;
+      const pct = ((currentIndex + 1) / slides.length) * 100;
+      progressFill.style.width = `${pct}%`;
+
+      prevBtn.disabled = currentIndex === 0;
+      nextBtn.disabled = currentIndex === slides.length - 1;
+      history.replaceState(null, '', `#${currentIndex + 1}`);
+    }
+
+    function toggleOverview(force) {
+      const open = typeof force === 'boolean' ? force : !overviewOverlay.classList.contains('open');
+      if (open) {
+        renderOverview();
+        overviewOverlay.classList.add('open');
+      } else {
+        overviewOverlay.classList.remove('open');
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    prevBtn.addEventListener('click', () => goToSlide(currentIndex - 1));
+    nextBtn.addEventListener('click', () => goToSlide(currentIndex + 1));
+    overviewBtn.addEventListener('click', () => toggleOverview());
+    closeOverviewBtn.addEventListener('click', () => toggleOverview(false));
+    fsBtn.addEventListener('click', toggleFullscreen);
+
+    document.addEventListener('keydown', (e) => {
+      if (overviewOverlay.classList.contains('open')) {
+        if (e.key === 'Escape' || e.key.toLowerCase() === 'o') {
+          toggleOverview(false);
+        }
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        goToSlide(currentIndex + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        goToSlide(currentIndex - 1);
+      } else if (e.key === 'Home') {
+        goToSlide(0);
+      } else if (e.key === 'End') {
+        goToSlide(slides.length - 1);
+      } else if (e.key.toLowerCase() === 'o') {
+        toggleOverview(true);
+      } else if (e.key.toLowerCase() === 'f') {
+        toggleFullscreen();
+      }
+    });
+
+    // Init from URL hash if present
+    const hashNum = parseInt(window.location.hash.replace('#', ''), 10);
+    if (!Number.isNaN(hashNum) && hashNum >= 1 && hashNum <= slides.length) {
+      goToSlide(hashNum - 1);
+    } else {
+      goToSlide(0);
+    }
+  </script>
+</body>
+</html>

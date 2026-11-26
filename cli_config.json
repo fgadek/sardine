@@ -1,0 +1,13 @@
+{
+  "program": "xyz.py",
+  "extension": ".sard",
+  "extensions": [".sard.ine", ".sard", ".ine"],
+  "commands": {
+    "pack": ["-p", "-v", "-f", "-c", "{compression}", "-o", "{archive}", "{sources}"],
+    "compress": ["-z", "-v", "-f", "-c", "{compression}", "-o", "{archive}", "{source}"],
+    "unpack": ["-u", "-v", "{archive}", "-o", "{destination}"],
+    "decompress": ["-d", "-v", "-f", "{archive}", "-o", "{destination}"],
+    "list": ["-m", "{archive}"],
+    "verify": ["-t", "-v", "{archive}"]
+  }
+}
