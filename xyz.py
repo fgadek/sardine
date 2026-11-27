@@ -641,6 +641,33 @@ def decompress_single_file(
     print(f"Decompressed: {ine_path} -> {dest}")
 
 
+def _safe_extract_path(output_dir, filename):
+    """Zwraca bezpieczną ścieżkę wewnątrz katalogu docelowego."""
+    base_dir = os.path.realpath(output_dir or os.getcwd())
+
+    if not filename or os.path.isabs(filename):
+        raise ValueError("Unsafe archive path.")
+
+    # Odrzucamy także ścieżki w stylu Windows.
+    import ntpath
+
+    normalized = filename.replace("\\", "/")
+
+    if (
+        ntpath.isabs(filename)
+        or ntpath.splitdrive(filename)[0]
+        or any(part == ".." for part in normalized.split("/"))
+    ):
+        raise ValueError("Unsafe archive path.")
+
+    target_path = os.path.realpath(os.path.join(base_dir, filename))
+
+    if os.path.commonpath([base_dir, target_path]) != base_dir:
+        raise ValueError("Unsafe archive path.")
+
+    return target_path
+
+
 def _extract_sard_stream(file_obj, output_dir=None, verbose=False):
   metadata = _read_sard_header(file_obj)
 
@@ -649,7 +676,7 @@ def _extract_sard_stream(file_obj, output_dir=None, verbose=False):
 
   for meta in metadata:
     filename, is_dir, content = _read_and_verify_entry(file_obj, meta)
-    target_path = os.path.join(output_dir, filename) if output_dir else filename
+    target_path = _safe_extract_path(output_dir, filename)
 
     if is_dir:
       os.makedirs(target_path, exist_ok=True)
