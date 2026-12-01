@@ -4,7 +4,7 @@
 
 # SARDINE archiver (.sard)
 
-Proste narzędzie wiersza poleceń do archiwizacji i rozpakowywania plików w formacie `.sard`.
+Proste narzędzie CLI do archiwizacji z kompresją plików w formacie `.sard.ine`.
 
 ## Wymagania
 
