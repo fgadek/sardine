@@ -34,7 +34,7 @@ Do wyczyszczenia katalogów po kompilacji (`build/`, `dist/`):
 | Plik | System | Opis |
 |---|---|---|
 | `dist/sardine` | wszystkie | Program wiersza poleceń (CLI) – archiwizacja, kompresja, rozpakowywanie i podgląd archiwów. Uruchamiany z terminala. |
-| `dist/sardine_GUI` | wszystkie | Program z interfejsem graficznym – nakładka na CLI (wbudowane CLI, nie wymaga pliku `dist/sardine`). Na macOS uruchomiony dwuklikiem z Findera otwiera dodatkowo okno Terminala. |
+| `dist/sardine_GUI` | wszystkie | Program z interfejsem graficznym – nakładka na CLI |
 | `dist/sardine_GUI.app` | tylko macOS | Ten sam program graficzny w postaci aplikacji macOS – uruchamiany dwuklikiem z Findera, można go przenieść do katalogu `Aplikacje`. |
 
 Wszystkie pliki mają ikonę z `assets/logo.png` (na macOS ikona plików `sardine` i `sardine_GUI` jest ustawiana jako ikona Findera i może zostać utracona np. przy pakowaniu do `.zip`).
