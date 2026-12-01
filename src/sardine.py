@@ -7,9 +7,52 @@ import json
 import os
 import sys
 
-VERSION = "0.0.0"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-def create_archive(inputs, output_file, verbose=False):
+from sardine_compression import SUPPORTED_ALGORITHMS, compress, decompress
+
+VERSION = "0.1"
+VERSION_STAGE = "beta"
+
+ARCHIVE_EXT = ".sard"
+DEFAULT_COMPRESSION = "huffman+lzw"
+
+# Rozszerzenie archiwum zalezne od algorytmu kompresji zawartosci
+COMPRESSED_ARCHIVE_EXTS = {
+    "huffman+lzw": ".sard.ine",
+    "lzw": ".sard.lzw",
+    "huffman": ".sard.huff",
+}
+
+
+def archive_extension(compression):
+  return COMPRESSED_ARCHIVE_EXTS.get(compression, ARCHIVE_EXT)
+
+def compression_from_name(path):
+  lower = path.lower()
+  for algorithm, ext in COMPRESSED_ARCHIVE_EXTS.items():
+    if lower.endswith(ext):
+      return algorithm
+  return None
+
+def strip_archive_extension(path):
+  lower = path.lower()
+  for ext in (*COMPRESSED_ARCHIVE_EXTS.values(), ARCHIVE_EXT):
+    if lower.endswith(ext):
+      return path[:-len(ext)]
+  return path
+
+def is_archive_name(path):
+  lower = path.lower()
+  return lower.endswith(ARCHIVE_EXT) or compression_from_name(path) is not None
+
+def create_archive(inputs, output_file, verbose=False, compression=None):
+  if compression == "none":
+    compression = None
+  if compression is not None and compression not in SUPPORTED_ALGORITHMS:
+    print(f"Error: Unsupported compression algorithm '{compression}'.")
+    sys.exit(1)
+
   if not inputs:
     print("Error: No input files specified.")
     sys.exit(1)
@@ -19,15 +62,16 @@ def create_archive(inputs, output_file, verbose=False):
       print(f"Error: Archive '{output_file}' already exists.")
       sys.exit(1)
   else:
+    ext = archive_extension(compression)
     base_name = datetime.now().strftime("%Y-%m-%d")
-    default_name = f"{base_name}.sard"
+    default_name = f"{base_name}{ext}"
     if not os.path.exists(default_name):
       output_file = default_name
     else:
       counter = 1
-      while os.path.exists(f"{base_name}({counter}).sard"):
+      while os.path.exists(f"{base_name}({counter}){ext}"):
         counter += 1
-      output_file = f"{base_name}({counter}).sard"
+      output_file = f"{base_name}({counter}){ext}"
 
   items = []
   for path in inputs:
@@ -78,16 +122,21 @@ def create_archive(inputs, output_file, verbose=False):
       size = len(content)
       checksum = hashlib.sha256(content).hexdigest()
 
-      metadata.append(
-          {
-              "name": filename,
-              "size": size,
-              "offset": current_offset,
-              "sha256": checksum
-          }
-      )
+      entry = {
+          "name": filename,
+          "size": size,
+          "offset": current_offset,
+          "sha256": checksum
+      }
 
-      current_offset += size
+      if compression:
+        content = compress(content, compression)
+        entry["compression"] = compression
+        entry["stored"] = len(content)
+
+      metadata.append(entry)
+
+      current_offset += len(content)
       file_contents.append(content)
 
 
@@ -106,9 +155,17 @@ def create_archive(inputs, output_file, verbose=False):
 
   if verbose:
     print(f"Archive successfully created: {output_file}")
+    if compression:
+      print(f"Compression: {compression}")
     print(f"Archived {len(items)} file(s):")
     for m in metadata:
-      print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
+      print(f" - {describe_entry(m)}")
+
+def describe_entry(m):
+  text = f"{m['name']} (Size: {m['size']} bytes, Offset: {m['offset']}"
+  if "compression" in m:
+    text += f", Compression: {m['compression']}, Stored: {m['stored']} bytes"
+  return text + ")"
 
 def read_archive_raw_header(archive_path):
   if not os.path.isfile(archive_path):
@@ -163,7 +220,7 @@ def list_archive(archive_path, verbose=False):
     print(f"Archive: {archive_path}")
     print(f"Files ({len(metadata)}):")
     for m in metadata:
-      print(f" - {m['name']} (Size: {m['size']} bytes, Offset: {m['offset']})")
+      print(f" - {describe_entry(m)}")
   else:
     for m in metadata:
       print(m["name"])
@@ -202,13 +259,26 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
       
       filename = meta["name"]
       size = meta["size"]
-      content = f.read(size)
+      algorithm = meta.get("compression")
+      stored = meta.get("stored", size) if algorithm else size
+      content = f.read(stored)
       is_dir = meta.get("is_dir", False) or filename.endswith("/")
 
       # Sprawdzenie, czy archiwum zawiera komplet danych pliku
-      if not is_dir and len(content) != size:
+      if not is_dir and len(content) != stored:
         print(f"Error: Incomplete data for file '{filename}'.")
         sys.exit(1)
+
+      # Dekompresja zawartosci pliku (archiwa .sard.ine / .sard.lzw / .sard.huff)
+      if not is_dir and algorithm:
+        try:
+          content = decompress(content, algorithm)
+        except Exception:
+          print(f"Error: Failed to decompress file '{filename}'.")
+          sys.exit(1)
+        if len(content) != size:
+          print(f"Error: Incomplete data for file '{filename}'.")
+          sys.exit(1)
 
       # Weryfikacja SHA256, jesli suma znajduje sie w metadanych
       if not is_dir and "sha256" in meta:
@@ -243,7 +313,7 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
 def main():
   parser = argparse.ArgumentParser(
       description=(
-          "SARDINE archiver (.sard)"
+          "SARDINE archiver (.sard, .sard.ine, .sard.lzw, .sard.huff)"
       ),
       add_help=False,
   )
@@ -253,7 +323,7 @@ def main():
       help="Show this help message",
   )
   parser.add_argument(
-      "--version", action="version", version=f"%(prog)s {VERSION}",
+      "--version", action="version", version=f"sardine {VERSION} {VERSION_STAGE}",
       help="Show program's version number",
   )
   parser.add_argument(
@@ -268,6 +338,23 @@ def main():
       action="store_true",
       help=(
           "Pack/create archive"
+      ),
+  )
+  parser.add_argument(
+      "-c",
+      "--compress",
+      action="store_true",
+      help=(
+          "Compress archive content (default huffman+lzw: .sard.ine)"
+      ),
+  )
+  parser.add_argument(
+      "-a",
+      "--algorithm",
+      choices=SUPPORTED_ALGORITHMS,
+      help=(
+          f"Compression algorithm (default: {DEFAULT_COMPRESSION}); "
+          "huffman+lzw -> .sard.ine, lzw -> .sard.lzw, huffman -> .sard.huff"
       ),
   )
   parser.add_argument(
@@ -295,7 +382,7 @@ def main():
     if not args.inputs:
       print(
           "Error: No archive file specified for extraction. Usage: sardine -u"
-          " archive.sard [output_dir]"
+          " archive.sard[.ine|.lzw|.huff] [output_dir]"
       )
       sys.exit(1)
     archive_file = args.inputs[0]
@@ -313,7 +400,7 @@ def main():
       not args.pack
       and len(args.inputs) == 1
       and not args.output
-      and (args.inputs[0].endswith(".sard") or is_archive(args.inputs[0]))
+      and (is_archive_name(args.inputs[0]) or is_archive(args.inputs[0]))
   ):
     archive_file = args.inputs[0]
     list_archive(archive_file, verbose=args.verbose)
@@ -324,10 +411,21 @@ def main():
       sys.exit(1)
     inputs = args.inputs
     output = args.output
-    if not output and len(inputs) > 1 and (inputs[-1].endswith(".sard") or not os.path.exists(inputs[-1])):
+    if not output and len(inputs) > 1 and (is_archive_name(inputs[-1]) or not os.path.exists(inputs[-1])):
       output = inputs[-1]
       inputs = inputs[:-1]
-    create_archive(inputs, output, verbose=args.verbose)
+    if args.algorithm:
+      compression = None if args.algorithm == "none" else args.algorithm
+    elif output and compression_from_name(output):
+      compression = compression_from_name(output)
+    elif args.compress:
+      compression = DEFAULT_COMPRESSION
+    else:
+      compression = None
+    # Dopasowanie rozszerzenia do algorytmu (.sard / .sard.ine / .sard.lzw / .sard.huff)
+    if output and (compression or is_archive_name(output)):
+      output = strip_archive_extension(output) + archive_extension(compression)
+    create_archive(inputs, output, verbose=args.verbose, compression=compression)
 
 if __name__ == "__main__":
   main()

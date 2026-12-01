@@ -16,28 +16,29 @@ fi
 # Obsługa pomocy
 if [ "$1" = "help" ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
     echo "Użycie:"
-    echo "  ./build.sh        - buduje plik wykonywalny dist/sardine"
+    echo "  ./build.sh        - buduje pliki wykonywalne dist/sardine (CLI) i dist/sardine_GUI (GUI)"
     echo "  ./build.sh clean  - usuwa katalogi build/ i dist/ (zachowując sardine.spec)"
     exit 0
 fi
 
-# Sprawdzenie wirtualnego środowiska (.venv)
-if [ -f ".venv/bin/python3" ]; then
-    PYTHON=".venv/bin/python3"
-else
-    PYTHON="python3"
+# Wirtualne środowisko (.venv) - tworzone automatycznie, jeśli nie istnieje
+if [ ! -f ".venv/bin/python3" ]; then
+    echo "==> Tworzenie wirtualnego środowiska .venv..."
+    python3 -m venv .venv
 fi
+PYTHON=".venv/bin/python3"
 
-# Sprawdzenie dostępności PyInstallera
-if ! "$PYTHON" -m PyInstaller --version &> /dev/null; then
-    echo "PyInstaller nie został znaleziony. Instalacja..."
-    "$PYTHON" -m pip install pyinstaller
-fi
+# Automatyczna instalacja zależności z requirements.txt
+echo "==> Instalacja zależności z requirements.txt..."
+"$PYTHON" -m pip install --upgrade pip
+"$PYTHON" -m pip install -r requirements.txt
 
 # Budowanie na podstawie sardine.spec (jeśli istnieje) lub bezpośrednio ze źródła
 if [ -f "sardine.spec" ]; then
-    echo "==> Budowanie pliku wykonywalnego na podstawie sardine.spec..."
-    "$PYTHON" -m PyInstaller sardine.spec --clean
+    echo "==> Usuwanie poprzednich wyników budowania (dist/)..."
+    rm -rf dist
+    echo "==> Budowanie plików wykonywalnych (CLI + GUI) na podstawie sardine.spec..."
+    "$PYTHON" -m PyInstaller sardine.spec --clean --noconfirm
 elif [ -f "src/sardine.py" ]; then
     echo "==> Budowanie pliku wykonywalnego ze źródła src/sardine.py..."
     "$PYTHON" -m PyInstaller --onefile src/sardine.py -n sardine --clean
@@ -49,5 +50,31 @@ else
     exit 1
 fi
 
+# macOS: usunięcie pomocniczego katalogu po budowaniu sardine_GUI.app
+if [ -d "dist/sardine_GUI_app" ]; then
+    rm -rf dist/sardine_GUI_app
+fi
+
+# macOS: zwykły plik wykonywalny nie przechowuje ikony, więc logo
+# ustawiane jest jako ikona pliku w Finderze
+if [ "$(uname)" = "Darwin" ] && [ -f "assets/logo.png" ]; then
+    echo "==> Ustawianie ikony logo.png dla plików wykonywalnych..."
+    for exe in dist/sardine dist/sardine_GUI; do
+        if [ -f "$exe" ]; then
+            osascript -l JavaScript -e "
+                ObjC.import('AppKit');
+                var img = \$.NSImage.alloc.initWithContentsOfFile('$SCRIPT_DIR/assets/logo.png');
+                \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(img, '$SCRIPT_DIR/$exe', 0);
+            "
+            echo "    ikona ustawiona: $exe"
+        fi
+    done
+fi
+
 echo ""
-echo "==> Gotowe! Plik wykonywalny znajduje się w: dist/sardine"
+echo "==> Gotowe! Pliki wykonywalne znajdują się w katalogu dist/:"
+echo "    dist/sardine      - CLI"
+echo "    dist/sardine_GUI  - GUI"
+if [ -d "dist/sardine_GUI.app" ]; then
+    echo "    dist/sardine_GUI.app - GUI (aplikacja macOS)"
+fi

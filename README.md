@@ -1,34 +1,45 @@
+<p align="center">
+  <img src="assets/logo.png" alt="SARDINE logo" width="200">
+</p>
+
 # SARDINE archiver (.sard)
 
 Proste narzędzie wiersza poleceń do archiwizacji i rozpakowywania plików w formacie `.sard`.
 
 ## Wymagania
 
-- Python 3.6+ (do zbudowania pliku wykonywalnego)
+- Python 3.9+
+- pyinstaller >= 6.0
+- PySide6 >= 6.5
+- send2trash >= 1.8
+- pillow >= 10.0
 
 ## Instalacja / Budowanie
 
-Aby zbudować samodzielny plik wykonywalny `sardine`:
+Aby zbudować samodzielne pliki wykonywalne:
 
-1. Uruchom skrypt budujący:
-   ```bash
-   ./build.sh
-   ```
-   Plik wykonywalny zostanie utworzony w katalogu `dist/sardine`.
+ ```bash
+ ./build.sh
+ ```
 
-2. (Opcjonalnie) Umieść plik w katalogu dostępnym w zmiennej `$PATH`, aby móc korzystać z polecenia `sardine` z dowolnego miejsca w terminalu:
-   ```bash
-   sudo cp dist/sardine /usr/local/bin/
-   ```
-   *lub w katalogu lokalnym użytkownika:*
-   ```bash
-   cp dist/sardine ~/.local/bin/
-   ```
+Pliki wykonywalne zostaną utworzone w katalogu `dist/` (opis poniżej).
 
 Do wyczyszczenia katalogów po kompilacji (`build/`, `dist/`):
 ```bash
 ./build.sh clean
 ```
+
+### Zawartość katalogu `dist/` po zbudowaniu
+
+| Plik | System | Opis |
+|---|---|---|
+| `dist/sardine` | wszystkie | Program wiersza poleceń (CLI) – archiwizacja, kompresja, rozpakowywanie i podgląd archiwów. Uruchamiany z terminala. |
+| `dist/sardine_GUI` | wszystkie | Program z interfejsem graficznym – nakładka na CLI (wbudowane CLI, nie wymaga pliku `dist/sardine`). Na macOS uruchomiony dwuklikiem z Findera otwiera dodatkowo okno Terminala. |
+| `dist/sardine_GUI.app` | tylko macOS | Ten sam program graficzny w postaci aplikacji macOS – uruchamiany dwuklikiem z Findera, można go przenieść do katalogu `Aplikacje`. |
+
+Wszystkie pliki mają ikonę z `assets/logo.png` (na macOS ikona plików `sardine` i `sardine_GUI` jest ustawiana jako ikona Findera i może zostać utracona np. przy pakowaniu do `.zip`).
+
+Katalog `build/` zawiera pliki tymczasowe PyInstallera i nie jest potrzebny do działania programów.
 
 ## Składnia
 
