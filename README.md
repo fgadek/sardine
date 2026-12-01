@@ -56,13 +56,6 @@ sardine [opcje] [pliki / archiwum] [wyjście]
 | | `--version` | Wyświetlenie wersji programu |
 | | `--help` | Wyświetlenie pomocy i dostępnych opcji |
 
-## Parametry pozycyjne
-
-| Parametr | Opis |
-|---|---|
-| `inputs` | Pliki lub katalogi wejściowe (do archiwizacji) lub plik archiwum (do rozpakowania / wyświetlenia) |
-| `output` | Opcjonalna nazwa wyjściowa (nazwa archiwum lub katalog docelowy rozpakowania) |
-
 ## Przykłady użycia
 
 ### 1. Tworzenie archiwum (pakowanie)
