@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="SARDINE logo" width="200">
 </p>
 
-# Archiwizator SARDINE (.sard) z kompresją lzw+huffman (.ine)
+# Archiwizator SARDINE (.sard.ine)
 
 Proste narzędzie CLI do archiwizacji z kompresją plików w formacie `.sard.ine`.
 
