@@ -3,11 +3,11 @@ import json
 
 import pytest
 
-from xyz import create_archive, extract_archive
+from sardine import create_archive, extract_archive
 
 
 def read_archive(archive_path):
-    """Odczytuje naglowek i dane archiwum .xyz."""
+    """Odczytuje naglowek i dane archiwum .sardine."""
     with open(archive_path, "rb") as f:
         header_length = int.from_bytes(f.read(4), "big")
         metadata = json.loads(f.read(header_length).decode("utf-8"))
@@ -49,9 +49,9 @@ def test_binary_file(tmp_path):
 
 # UT-11: Polskie znaki w nazwie pliku
 def test_polish_filename(tmp_path):
-    filename = "zażółć_gęślą_jaźń.txt"
+    filename = "zaĹĽĂłĹ‚Ä‡_gÄ™Ĺ›lÄ…_jaĹşĹ„.txt"
     source = tmp_path / filename
-    source.write_text("Przykładowy tekst", encoding="utf-8")
+    source.write_text("PrzykĹ‚adowy tekst", encoding="utf-8")
     archive = tmp_path / "polish.xyz"
 
     create_archive([str(source)], str(archive))
@@ -61,7 +61,7 @@ def test_polish_filename(tmp_path):
     assert metadata[0]["name"] == filename
 
 
-# UT-12: Próba odczytu pustego archiwum
+# UT-12: PrĂłba odczytu pustego archiwum
 def test_empty_archive(tmp_path, capsys):
     archive = tmp_path / "invalid.xyz"
     archive.write_bytes(b"")

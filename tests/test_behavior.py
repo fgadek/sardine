@@ -2,8 +2,8 @@
 import json
 from datetime import datetime
 
-import xyz
-from xyz import create_archive, extract_archive
+import sardine
+from sardine import create_archive, extract_archive
 
 
 # UT-13: Domyslna nazwa archiwum
@@ -13,7 +13,7 @@ def test_default_archive_name(tmp_path, monkeypatch):
         def now():
             return datetime(2026, 10, 30)
 
-    monkeypatch.setattr(xyz, "datetime", FixedDatetime)
+    monkeypatch.setattr(sardine, "datetime", FixedDatetime)
     monkeypatch.chdir(tmp_path)
 
     source = tmp_path / "test.txt"
@@ -21,14 +21,14 @@ def test_default_archive_name(tmp_path, monkeypatch):
 
     create_archive([str(source)], None)
 
-    assert (tmp_path / "2026-10-30.xyz").is_file()
+    assert (tmp_path / "2026-10-30.sard").is_file()
 
 
 # UT-14: Tryb verbose podczas pakowania
 def test_verbose_pack(tmp_path, capsys):
     source = tmp_path / "test.txt"
     source.write_bytes(b"Hello")
-    archive = tmp_path / "test.xyz"
+    archive = tmp_path / "test.sard"
 
     create_archive([str(source)], str(archive), verbose=True)
 
@@ -43,7 +43,7 @@ def test_verbose_pack(tmp_path, capsys):
 def test_silent_pack(tmp_path, capsys):
     source = tmp_path / "test.txt"
     source.write_bytes(b"Hello")
-    archive = tmp_path / "test.xyz"
+    archive = tmp_path / "test.sard"
 
     create_archive([str(source)], str(archive), verbose=False)
 
@@ -53,7 +53,7 @@ def test_silent_pack(tmp_path, capsys):
 
 # UT-16: Tryb verbose podczas rozpakowywania
 def test_verbose_extract(tmp_path, capsys):
-    archive = tmp_path / "test.xyz"
+    archive = tmp_path / "test.sard"
     output_dir = tmp_path / "extracted"
 
     # Przygotowanie kontrolowanego archiwum
@@ -101,13 +101,13 @@ def test_default_name_collision(tmp_path, monkeypatch):
 
     base_name = datetime.now().strftime("%Y-%m-%d")
 
-    first_archive = tmp_path / f"{base_name}.xyz"
+    first_archive = tmp_path / f"{base_name}.sard"
     first_archive.write_bytes(b"Existing archive")
 
     # Tworzymy kolejne archiwum bez podawania nazwy
     create_archive([str(input_file)], None)
 
-    second_archive = tmp_path / f"{base_name}(1).xyz"
+    second_archive = tmp_path / f"{base_name}(1).sard"
 
     # Sprawdzamy nowa nazwe
     assert second_archive.is_file()

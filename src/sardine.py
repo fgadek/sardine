@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 
 import argparse
@@ -5,6 +6,7 @@ from datetime import datetime
 import hashlib
 import json
 import os
+import ntpath
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,12 +30,14 @@ COMPRESSED_ARCHIVE_EXTS = {
 def archive_extension(compression):
   return COMPRESSED_ARCHIVE_EXTS.get(compression, ARCHIVE_EXT)
 
+
 def compression_from_name(path):
   lower = path.lower()
   for algorithm, ext in COMPRESSED_ARCHIVE_EXTS.items():
     if lower.endswith(ext):
       return algorithm
   return None
+
 
 def strip_archive_extension(path):
   lower = path.lower()
@@ -42,9 +46,11 @@ def strip_archive_extension(path):
       return path[:-len(ext)]
   return path
 
+
 def is_archive_name(path):
   lower = path.lower()
   return lower.endswith(ARCHIVE_EXT) or compression_from_name(path) is not None
+
 
 def create_archive(inputs, output_file, verbose=False, compression=None):
   if compression == "none":
@@ -118,7 +124,6 @@ def create_archive(inputs, output_file, verbose=False, compression=None):
       with open(path, "rb") as f:
         content = f.read()
 
-      
       size = len(content)
       checksum = hashlib.sha256(content).hexdigest()
 
@@ -138,7 +143,6 @@ def create_archive(inputs, output_file, verbose=False, compression=None):
 
       current_offset += len(content)
       file_contents.append(content)
-
 
   # Serialize metadata to JSON header
   header_json = json.dumps(metadata).encode("utf-8")
@@ -161,11 +165,13 @@ def create_archive(inputs, output_file, verbose=False, compression=None):
     for m in metadata:
       print(f" - {describe_entry(m)}")
 
+
 def describe_entry(m):
   text = f"{m['name']} (Size: {m['size']} bytes, Offset: {m['offset']}"
   if "compression" in m:
     text += f", Compression: {m['compression']}, Stored: {m['stored']} bytes"
   return text + ")"
+
 
 def read_archive_raw_header(archive_path):
   if not os.path.isfile(archive_path):
@@ -193,9 +199,11 @@ def read_archive_raw_header(archive_path):
 
   return header_json
 
+
 def read_archive_metadata(archive_path):
   header_json = read_archive_raw_header(archive_path)
   return json.loads(header_json)
+
 
 def is_archive(path):
   if not os.path.isfile(path):
@@ -214,6 +222,7 @@ def is_archive(path):
   except Exception:
     return False
 
+
 def list_archive(archive_path, verbose=False):
   metadata = read_archive_metadata(archive_path)
   if verbose:
@@ -225,9 +234,37 @@ def list_archive(archive_path, verbose=False):
     for m in metadata:
       print(m["name"])
 
+
 def print_metadata(archive_path):
   header_json = read_archive_raw_header(archive_path)
   print(header_json)
+
+
+def _safe_extract_path(output_dir, filename):
+    """Prevent archive entries from escaping the extraction folder."""
+    if not isinstance(filename, str) or not filename or "\x00" in filename:
+        raise ValueError("Unsafe archive path")
+
+    normalized = filename.replace("\\", "/")
+
+    if (
+        normalized.startswith("/")
+        or ntpath.isabs(filename)
+        or ntpath.splitdrive(filename)[0]
+        or ".." in normalized.split("/")
+    ):
+        raise ValueError("Unsafe archive path")
+
+    base = os.path.realpath(output_dir)
+    target = os.path.realpath(
+        os.path.join(base, *normalized.split("/"))
+    )
+
+    if os.path.commonpath([base, target]) != base:
+        raise ValueError("Unsafe archive path")
+
+    return target
+
 
 def extract_archive(archive_path, output_dir=None, verbose=False):
   if not os.path.isfile(archive_path):
@@ -256,7 +293,7 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
       print(f"Extracting archive: {archive_path}")
 
     for meta in metadata:
-      
+
       filename = meta["name"]
       size = meta["size"]
       algorithm = meta.get("compression")
@@ -289,9 +326,10 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
           print(f"Error: Checksum mismatch for file '{filename}'.")
           sys.exit(1)
 
-
-      target_path = (
-          os.path.join(output_dir, filename) if output_dir else filename
+      # Bezpieczne wyznaczenie sciezki rozpakowania
+      target_path = _safe_extract_path(
+          output_dir if output_dir else os.getcwd(),
+          filename,
       )
 
       if is_dir:
@@ -309,6 +347,7 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
 
   if verbose:
     print("Extraction completed successfully.")
+
 
 def main():
   parser = argparse.ArgumentParser(
@@ -426,6 +465,7 @@ def main():
     if output and (compression or is_archive_name(output)):
       output = strip_archive_extension(output) + archive_extension(compression)
     create_archive(inputs, output, verbose=args.verbose, compression=compression)
+
 
 if __name__ == "__main__":
   main()

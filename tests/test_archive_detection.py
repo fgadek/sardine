@@ -1,7 +1,7 @@
 
 import json
 
-from xyz import is_archive
+from sardine import is_archive
 
 
 # UT-24: Rozpoznawanie poprawnego archiwum XYZ
@@ -28,7 +28,3 @@ def test_is_archive_invalid(tmp_path):
     invalid_file.write_bytes(b"This is not a valid XYZ archive")
 
     assert is_archive(str(invalid_file)) is False
-
-
-
-
