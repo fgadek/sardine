@@ -14,13 +14,15 @@ Proste narzędzie CLI do archiwizacji z kompresją plików w formacie `.sard.ine
 - send2trash >= 1.8
 - pillow >= 10.0
 
-## Instalacja / Budowanie
+### Budowanie
 
-Aby zbudować samodzielne pliki wykonywalne:
+#### - Linux/MacOS
 
- ```bash
- ./build.sh
- ```
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+./build.sh
+```
 
 Pliki wykonywalne zostaną utworzone w katalogu `dist/` (opis poniżej).
 
@@ -28,6 +30,8 @@ Do wyczyszczenia katalogów po kompilacji (`build/`, `dist/`):
 ```bash
 ./build.sh clean
 ```
+#### - Windows
+(placeholder)
 
 ### Zawartość katalogu `dist/` po zbudowaniu
 
