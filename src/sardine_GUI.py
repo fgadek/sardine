@@ -1138,6 +1138,8 @@ class ArchiveWindow(QMainWindow):
 def launch_gui(initial_folder: Path | None = None) -> int:
     """Starts the SARDINE Qt event loop and returns the exit status code."""
     app = QApplication.instance() or QApplication(sys.argv)
+    # Linux/Wayland: ikona w pasku zadań pochodzi z pliku sardine_GUI.desktop
+    app.setDesktopFileName("sardine_GUI")
     if LOGO_PATH.is_file():
         app.setWindowIcon(QIcon(str(LOGO_PATH)))
     window = ArchiveWindow(initial_folder=initial_folder)
