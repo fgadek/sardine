@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from xyz import create_archive, extract_archive
+from sardine import create_archive, extract_archive
 
 
 # UT-31: Zapis poprawnej sumy SHA256 w metadanych

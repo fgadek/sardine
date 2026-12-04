@@ -1,11 +1,11 @@
 
 import json
 
-from xyz import create_archive, extract_archive
+from sardine import create_archive, extract_archive
 
 
 def read_metadata(archive_path):
-    """Odczytuje metadane archiwum XYZ."""
+    """Odczytuje metadane archiwum sardine."""
     with open(archive_path, "rb") as f:
         header_length = int.from_bytes(f.read(4), "big")
         return json.loads(f.read(header_length).decode("utf-8"))

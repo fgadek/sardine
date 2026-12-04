@@ -1,12 +1,12 @@
 
 import json
 import hashlib
-from xyz import create_archive
-from xyz import list_archive, print_metadata
+from sardine import create_archive
+from sardine import list_archive, print_metadata
 
 
 def read_archive_header(archive_path):
-    """Odczytuje metadane z naglowka archiwum .xyz."""
+    """Odczytuje metadane z naglowka archiwum .sardine."""
     with open(archive_path, "rb") as archive:
         length_bytes = archive.read(4)
         header_length = int.from_bytes(length_bytes, "big")
@@ -116,8 +116,8 @@ def test_print_metadata(tmp_path, capsys):
     output = capsys.readouterr().out
 
     assert "test.txt" in output
-    assert "Size: 5 bytes" in output
-    assert "Offset: 0" in output
+    assert '"size": 5' in output
+    assert '"offset": 0' in output
 
 
 # UT-28: Poprawne offsety dla wielu plikow
@@ -154,4 +154,3 @@ def test_multiple_files_offsets(tmp_path):
     assert metadata[2]["name"] == "c.txt"
     assert metadata[2]["size"] == 2
     assert metadata[2]["offset"] == 8
-

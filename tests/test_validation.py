@@ -2,10 +2,10 @@
 import json
 import pytest
 
-from xyz import create_archive, extract_archive
+from sardine import create_archive, extract_archive
 
 
-# UT-01: Brak plików wejściowych
+# UT-01: Brak plikĂłw wejĹ›ciowych
 def test_no_input_files(tmp_path, capsys):
     output = tmp_path / "archive.xyz"
 
@@ -17,7 +17,7 @@ def test_no_input_files(tmp_path, capsys):
     assert not output.exists()
 
 
-# UT-02: Nieistniejący plik wejściowy
+# UT-02: NieistniejÄ…cy plik wejĹ›ciowy
 def test_nonexistent_input_file(tmp_path, capsys):
     missing_file = tmp_path / "missing.txt"
     output = tmp_path / "archive.xyz"
@@ -30,19 +30,19 @@ def test_nonexistent_input_file(tmp_path, capsys):
     assert not output.exists()
 
 
-# UT-03: Poprawna obsługa katalogu jako wejścia
+# UT-03: Poprawna obsĹ‚uga katalogu jako wejĹ›cia
 def test_directory_as_input(tmp_path):
     directory = tmp_path / "folder"
     directory.mkdir()
 
-    # Tworzymy plik wewnątrz katalogu
+    # Tworzymy plik wewnÄ…trz katalogu
     (directory / "test.txt").write_bytes(b"Hello")
 
     output = tmp_path / "archive.xyz"
 
     create_archive([str(directory)], str(output))
 
-    # Sprawdzamy, czy archiwum zostało utworzone
+    # Sprawdzamy, czy archiwum zostaĹ‚o utworzone
     assert output.is_file()
 
     # Odczytujemy metadane archiwum
@@ -50,14 +50,14 @@ def test_directory_as_input(tmp_path):
         header_length = int.from_bytes(f.read(4), "big")
         metadata = json.loads(f.read(header_length).decode("utf-8"))
 
-    # Sprawdzamy poprawność metadanych
+    # Sprawdzamy poprawnoĹ›Ä‡ metadanych
     assert len(metadata) == 1
     assert metadata[0]["name"] == "folder/test.txt"
     assert metadata[0]["size"] == 5
     assert metadata[0]["offset"] == 0
 
 
-# UT-04: Nieistniejące archiwum do rozpakowania
+# UT-04: NieistniejÄ…ce archiwum do rozpakowania
 def test_nonexistent_archive(tmp_path, capsys):
     missing_archive = tmp_path / "missing.xyz"
     output_dir = tmp_path / "extracted"
