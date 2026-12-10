@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -34,8 +33,10 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == CLI_FLAG:
 
 from sardine import ARCHIVE_EXT, COMPRESSED_ARCHIVE_EXTS
 
-from PySide6.QtCore import QFileInfo, QProcess, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QFileInfo, QProcess, QRectF, QSettings, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import (
+    QColor, QDesktopServices, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -102,13 +103,6 @@ PIXEL_GLYPHS = {
         "10001",
         "10001",
         "11111",
-    ],
-    "add": [
-        "00100",
-        "00100",
-        "11111",
-        "00100",
-        "00100",
     ],
     "pack": [
         "10101",
@@ -188,6 +182,14 @@ APP_STYLESHEET = """
     }
     QPushButton#navButton:hover, QPushButton#toggle:hover { background: #ffe6ca; }
     QPushButton#toggle { color: #976035; border: 1px solid #ead2b8; }
+    QPushButton#themeButton {
+        background: white;
+        border: 1px solid #e0cdb8;
+        border-radius: 8px;
+    }
+    QPushButton#themeButton:hover { background: #fff1df; border-color: #eab17d; }
+    QPushButton#themeButton:pressed { background: #ffe2bb; }
+    QPushButton#themeButton:focus { border: 2px solid #a15b21; }
     QPushButton#actionButton {
         background: white;
         border: 1px solid #e0cdb8;
@@ -275,6 +277,108 @@ APP_STYLESHEET = """
 """
 
 
+# Only color overrides; layout and dimensions are shared with the light theme.
+DARK_STYLESHEET = APP_STYLESHEET + """
+    QWidget { color: #e4e9ef; }
+    QWidget#root, QWidget#main, QDialog { background: #171b21; }
+    QFrame#sidebar { background: #20252d; border-right-color: #39414c; }
+    QLabel#brandTitle, QLabel#title { color: #ffba79; }
+    QLabel#navTitle, QLabel#sectionLabel { color: #e4ae7d; }
+    QFrame#tools { background: #20252d; border-color: #39414c; }
+    QPushButton#navButton:hover, QPushButton#toggle:hover { background: #34313a; }
+    QPushButton#toggle { color: #ffba79; border-color: #51505a; }
+    QPushButton#actionButton, QPushButton#themeButton {
+        background: #2a3039; border-color: #46505e;
+    }
+    QPushButton#actionButton:hover, QPushButton#themeButton:hover {
+        background: #39343a; border-color: #d9975c;
+    }
+    QPushButton#actionButton:pressed, QPushButton#themeButton:pressed {
+        background: #49382d;
+    }
+    QPushButton#themeButton:focus { border-color: #ffba79; }
+    QLineEdit, QComboBox#compressionCombo {
+        background: #222830; border-color: #46505e; color: #e4e9ef;
+        selection-background-color: #684728; selection-color: #fff3e5;
+    }
+    QComboBox#compressionCombo { color: #ffba79; }
+    QComboBox#compressionCombo:hover { background: #2a3039; border-color: #d9975c; }
+    QComboBox#compressionCombo QAbstractItemView {
+        background: #222830; border-color: #46505e;
+        selection-background-color: #684728; selection-color: #fff3e5;
+    }
+    QTreeWidget, QPlainTextEdit {
+        background: #20252d; border-color: #39414c;
+        alternate-background-color: #252b34;
+        selection-background-color: #684728; selection-color: #fff3e5;
+    }
+    QHeaderView::section {
+        background: #30343c; border-bottom-color: #46505e; color: #ffba79;
+    }
+    QLabel#status { color: #aeb8c4; }
+    QDialog QPushButton { background: #2f65a5; color: #ffffff; }
+    QDialog QPushButton:hover { background: #3878bf; }
+    QDialog QPushButton:pressed { background: #24538c; }
+    QDialog QPushButton:disabled { background: #353d49; color: #aeb8c4; }
+    QMenu { background: #252b34; color: #e4e9ef; border-color: #46505e; }
+    QMenu::item:selected { background: #684728; color: #fff3e5; }
+    QMenu::item:disabled, QWidget:disabled { color: #929daa; }
+    QMenu::separator { background: #46505e; }
+    QToolTip { background: #30343c; color: #e4e9ef; border: 1px solid #46505e; }
+"""
+
+
+def theme_palette(dark: bool) -> QPalette:
+    """Set native Qt colors too (e.g. scrollbars and standard dialog controls)."""
+    palette = QPalette()
+    colors = {
+        QPalette.ColorRole.Window: "#171b21" if dark else "#fbf8f4",
+        QPalette.ColorRole.WindowText: "#e4e9ef" if dark else "#29445b",
+        QPalette.ColorRole.Base: "#20252d" if dark else "#ffffff",
+        QPalette.ColorRole.AlternateBase: "#252b34" if dark else "#fffaf4",
+        QPalette.ColorRole.Text: "#e4e9ef" if dark else "#29445b",
+        QPalette.ColorRole.Button: "#2a3039" if dark else "#ffffff",
+        QPalette.ColorRole.ButtonText: "#e4e9ef" if dark else "#29445b",
+        QPalette.ColorRole.Highlight: "#684728" if dark else "#ffe0bb",
+        QPalette.ColorRole.HighlightedText: "#fff3e5" if dark else "#50351c",
+        QPalette.ColorRole.ToolTipBase: "#30343c" if dark else "#fffdf9",
+        QPalette.ColorRole.ToolTipText: "#e4e9ef" if dark else "#29445b",
+        QPalette.ColorRole.PlaceholderText: "#aeb8c4" if dark else "#896d53",
+        QPalette.ColorRole.Link: "#8abfff" if dark else "#2569c4",
+    }
+    for role, color in colors.items():
+        palette.setColor(role, QColor(color))
+    for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text,
+                 QPalette.ColorRole.ButtonText):
+        palette.setColor(QPalette.ColorGroup.Disabled, role, QColor("#929daa" if dark else "#9b9288"))
+    return palette
+
+
+def build_theme_icon(dark: bool) -> QIcon:
+    """A sun in dark mode and a moon in light mode, without font dependencies."""
+    pixmap = QPixmap(24, 24)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    color = QColor("#ffba79" if dark else "#874a1a")
+    if dark:
+        painter.setPen(QPen(color, 1.8))
+        painter.drawEllipse(QRectF(8, 8, 8, 8))
+        for x1, y1, x2, y2 in ((12, 2, 12, 5), (12, 19, 12, 22),
+                                (2, 12, 5, 12), (19, 12, 22, 12),
+                                (5, 5, 7, 7), (17, 17, 19, 19),
+                                (5, 19, 7, 17), (17, 7, 19, 5)):
+            painter.drawLine(x1, y1, x2, y2)
+    else:
+        outer = QPainterPath()
+        outer.addEllipse(QRectF(3, 3, 18, 18))
+        cutout = QPainterPath()
+        cutout.addEllipse(QRectF(10, 0, 15, 15))
+        painter.fillPath(outer.subtracted(cutout), color)
+    painter.end()
+    return QIcon(pixmap)
+
+
 def build_sardine_action_icon(action_key: str) -> QIcon:
     """Draws a crisp pixel-art sardine-tin icon with a color badge for actions."""
     pixmap = QPixmap(24, 24)
@@ -353,7 +457,12 @@ class ArchiveMetadataDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"Zawartość — {archive_path.name}")
         self.resize(860, 500)
-        self.setStyleSheet(APP_STYLESHEET)
+        if parent is not None:
+            self.setPalette(parent.palette())
+            self.setStyleSheet(parent.styleSheet())
+        else:
+            self.setPalette(theme_palette(False))
+            self.setStyleSheet(APP_STYLESHEET)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 14)
@@ -462,6 +571,8 @@ class ArchiveWindow(QMainWindow):
             else Path.home()
         )
         self.expanded = True
+        self.settings = QSettings("SARDINE", "SARDINE")
+        self.dark_mode = self.settings.value("gui/dark_mode", False, type=bool)
 
         self.process = None
         self.progress_dialog = None
@@ -559,6 +670,13 @@ class ArchiveWindow(QMainWindow):
         for label, value in COMPRESSION_OPTIONS:
             self.compression_combo.addItem(label, value)
         header.addWidget(self.compression_combo)
+
+        self.theme_button = QPushButton(objectName="themeButton")
+        self.theme_button.setFixedSize(38, 38)
+        self.theme_button.setIconSize(QSize(20, 20))
+        self.theme_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.theme_button.clicked.connect(self.toggle_theme)
+        header.addWidget(self.theme_button)
         content.addLayout(header)
 
         tools = QFrame(objectName="tools")
@@ -578,7 +696,6 @@ class ArchiveWindow(QMainWindow):
         tools_row.addWidget(path_box, 1)
 
         action_specs = [
-            ("Dodaj", self.add_file, "add"),
             ("Spakuj", self.pack_archive, "pack"),
             ("Wypakuj", self.unpack_archive, "unpack"),
             ("Otwórz", self.preview, "open"),
@@ -617,7 +734,20 @@ class ArchiveWindow(QMainWindow):
         content.addLayout(bottom)
         outer.addWidget(main, 1)
 
-        self.setStyleSheet(APP_STYLESHEET)
+        self.apply_theme()
+
+    def apply_theme(self):
+        self.setPalette(theme_palette(self.dark_mode))
+        self.setStyleSheet(DARK_STYLESHEET if self.dark_mode else APP_STYLESHEET)
+        self.theme_button.setIcon(build_theme_icon(self.dark_mode))
+        label = "Włącz tryb jasny" if self.dark_mode else "Włącz tryb ciemny"
+        self.theme_button.setToolTip(label)
+        self.theme_button.setAccessibleName(label)
+
+    def toggle_theme(self):
+        self.dark_mode = not self.dark_mode
+        self.apply_theme()
+        self.settings.setValue("gui/dark_mode", self.dark_mode)
 
     @staticmethod
     def _archive_kind(path: Path) -> str | None:
@@ -786,33 +916,6 @@ class ArchiveWindow(QMainWindow):
             )
             return
         self._open_single_path(paths[0])
-
-    def add_file(self):
-        files, _ = QFileDialog.getOpenFileNames(
-            self, "Wybierz pliki do skopiowania", str(self.folder)
-        )
-        if not files:
-            return
-        copied = 0
-        for src in files:
-            src_path = Path(src)
-            target = self.folder / src_path.name
-            if src_path.resolve() == target.resolve():
-                continue
-            if target.exists():
-                answer = QMessageBox.question(
-                    self, "Plik istnieje", f"Nadpisać {target.name}?"
-                )
-                if answer != QMessageBox.StandardButton.Yes:
-                    continue
-            try:
-                shutil.copy2(src_path, target)
-                copied += 1
-            except OSError as exc:
-                QMessageBox.warning(self, "Błąd kopiowania", str(exc))
-        self.refresh()
-        if copied:
-            QMessageBox.information(self, "Gotowe", f"Skopiowano plików: {copied}")
 
     @staticmethod
     def _clean_stem(path: Path) -> str:
