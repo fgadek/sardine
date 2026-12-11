@@ -546,6 +546,35 @@ class ArchiveMetadataDialog(QDialog):
         return data
 
 
+
+def set_native_title_bar_theme(window, dark: bool) -> None:
+    """Apply the Windows title bar theme, preserving native behavior elsewhere."""
+    if sys.platform != "win32":
+        return
+
+    try:
+        import ctypes
+
+        function = ctypes.windll.dwmapi.DwmSetWindowAttribute
+        function.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint,
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.c_uint,
+        ]
+        function.restype = ctypes.c_long
+
+        enabled = ctypes.c_int(int(dark))
+        function(
+            ctypes.c_void_p(int(window.winId())),
+            20,
+            ctypes.byref(enabled),
+            ctypes.sizeof(enabled),
+        )
+    except (OSError, AttributeError, ValueError):
+        pass
+
+
 class ArchiveWindow(QMainWindow):
     """Main SARDINE file navigator and archive GUI window."""
 
@@ -743,6 +772,7 @@ class ArchiveWindow(QMainWindow):
         label = "Włącz tryb jasny" if self.dark_mode else "Włącz tryb ciemny"
         self.theme_button.setToolTip(label)
         self.theme_button.setAccessibleName(label)
+        set_native_title_bar_theme(self, self.dark_mode)
 
     def toggle_theme(self):
         self.dark_mode = not self.dark_mode
@@ -1247,6 +1277,7 @@ def launch_gui(initial_folder: Path | None = None) -> int:
         app.setWindowIcon(QIcon(str(LOGO_PATH)))
     window = ArchiveWindow(initial_folder=initial_folder)
     window.show()
+    set_native_title_bar_theme(window, window.dark_mode)
     return app.exec()
 
 
