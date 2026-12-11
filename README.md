@@ -6,8 +6,6 @@
 
 Proste narzędzie CLI do archiwizacji z kompresją plików w formacie `.sard.ine`.
 
-**Aktualna wersja:** 0.1.0-beta
-
 ## Wymagania
 
 - Python 3.9+
