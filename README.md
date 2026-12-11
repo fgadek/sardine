@@ -40,10 +40,6 @@ Jeśli PowerShell blokuje uruchamianie skryptów, można zezwolić na nie w bie�
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
-lub uruchomić skrypt budujący bezpośrednio:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-```
 
 Do wyczyszczenia katalogów po kompilacji (`build\`, `dist\`):
 ```powershell
@@ -52,13 +48,24 @@ Do wyczyszczenia katalogów po kompilacji (`build\`, `dist\`):
 
 ### Zawartość katalogu `dist/` po zbudowaniu
 
+#### - Linux/MacOS (`build.sh`)
+
 | Plik | System | Opis |
 |---|---|---|
-| `dist/sardine` | wszystkie | Program wiersza poleceń (CLI) – archiwizacja, kompresja, rozpakowywanie i podgląd archiwów. Uruchamiany z terminala. |
-| `dist/sardine_GUI` | wszystkie | Program z interfejsem graficznym – nakładka na CLI |
+| `dist/sardine` | Linux, macOS | Program wiersza poleceń (CLI) – archiwizacja, kompresja, rozpakowywanie i podgląd archiwów. Uruchamiany z terminala. |
+| `dist/sardine_GUI` | Linux, macOS | Program z interfejsem graficznym – nakładka na CLI |
 | `dist/sardine_GUI.app` | tylko macOS | Ten sam program graficzny w postaci aplikacji macOS – można go przenieść do katalogu `Aplikacje`. |
 
 Katalog `build/` zawiera pliki tymczasowe PyInstallera i nie jest potrzebny do działania programów.
+
+#### - Windows (`build.ps1`)
+
+| Plik | Opis |
+|---|---|
+| `dist\sardine.exe` | Program wiersza poleceń (CLI) – archiwizacja, kompresja, rozpakowywanie i podgląd archiwów. Uruchamiany z PowerShella lub wiersza poleceń (`cmd`). |
+| `dist\sardine_GUI.exe` | Program z interfejsem graficznym – nakładka na CLI. Uruchamiany bez okna konsoli, np. dwuklikiem w Eksploratorze plików. |
+
+Katalog `build\` zawiera pliki tymczasowe PyInstallera i nie jest potrzebny do działania programów.
 
 ## Składnia
 
