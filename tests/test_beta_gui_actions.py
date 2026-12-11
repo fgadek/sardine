@@ -133,7 +133,7 @@ def test_sidebar_can_be_collapsed_and_expanded(window):
 
     window.toggle_sidebar()
     assert window.expanded is False
-    assert window.toggle.text() == "Rozwiń"
+    assert window.toggle.text() == "\u203a"
 
     window.toggle_sidebar()
     assert window.expanded is True
