@@ -20,7 +20,6 @@ Proste narzędzie CLI do archiwizacji z kompresją plików w formacie `.sard.ine
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
 ./build.sh
 ```
 
@@ -31,7 +30,25 @@ Do wyczyszczenia katalogów po kompilacji (`build/`, `dist/`):
 ./build.sh clean
 ```
 #### - Windows
-(placeholder)
+
+```powershell
+python -m venv .venv
+.\build.ps1
+```
+
+Jeśli PowerShell blokuje uruchamianie skryptów, można zezwolić na nie w bieżącej sesji:
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+lub uruchomić skrypt budujący bezpośrednio:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+Do wyczyszczenia katalogów po kompilacji (`build\`, `dist\`):
+```powershell
+.\build.ps1 clean
+```
 
 ### Zawartość katalogu `dist/` po zbudowaniu
 

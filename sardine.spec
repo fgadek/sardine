@@ -1,6 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
-import sys
 
 ICON = 'assets/logo.png'
 
@@ -82,39 +81,38 @@ gui_exe = EXE(
     entitlements_file=None,
 )
 
-# macOS: dodatkowo aplikacja sardine_GUI.app (pomocniczy katalog
-# dist/sardine_GUI_app jest usuwany przez build.sh po zbudowaniu)
-if sys.platform == 'darwin':
-    app_exe = EXE(
-        gui_pyz,
-        gui_a.scripts,
-        [],
-        exclude_binaries=True,
-        name='sardine_GUI_app',
-        icon=ICON,
-        debug=False,
-        bootloader_ignore_signals=False,
-        strip=False,
-        upx=True,
-        console=False,
-        disable_windowed_traceback=False,
-        argv_emulation=False,
-        target_arch=None,
-        codesign_identity=None,
-        entitlements_file=None,
-    )
-    app_coll = COLLECT(
-        app_exe,
-        gui_a.binaries,
-        gui_a.datas,
-        strip=False,
-        upx=True,
-        upx_exclude=[],
-        name='sardine_GUI_app',
-    )
-    app = BUNDLE(
-        app_coll,
-        name='sardine_GUI.app',
-        icon=ICON,
-        bundle_identifier=None,
-    )
+# Aplikacja sardine_GUI.app (pomocniczy katalog dist/sardine_GUI_app
+# jest usuwany przez build.sh po zbudowaniu)
+app_exe = EXE(
+    gui_pyz,
+    gui_a.scripts,
+    [],
+    exclude_binaries=True,
+    name='sardine_GUI_app',
+    icon=ICON,
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+)
+app_coll = COLLECT(
+    app_exe,
+    gui_a.binaries,
+    gui_a.datas,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    name='sardine_GUI_app',
+)
+app = BUNDLE(
+    app_coll,
+    name='sardine_GUI.app',
+    icon=ICON,
+    bundle_identifier=None,
+)

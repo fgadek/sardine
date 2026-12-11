@@ -21,10 +21,11 @@ if [ "$1" = "help" ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
     exit 0
 fi
 
-# Wirtualne środowisko (.venv) - tworzone automatycznie, jeśli nie istnieje
+# Wirtualne środowisko (.venv) musi zostać utworzone wcześniej (patrz README)
 if [ ! -f ".venv/bin/python3" ]; then
-    echo "==> Tworzenie wirtualnego środowiska .venv..."
-    python3 -m venv .venv
+    echo "Błąd: Nie znaleziono wirtualnego środowiska .venv."
+    echo "Utwórz je poleceniem: python3 -m venv .venv"
+    exit 1
 fi
 PYTHON=".venv/bin/python3"
 
@@ -50,14 +51,14 @@ else
     exit 1
 fi
 
-# macOS: usunięcie pomocniczego katalogu po budowaniu sardine_GUI.app
+# Usunięcie pomocniczego katalogu po budowaniu sardine_GUI.app
 if [ -d "dist/sardine_GUI_app" ]; then
     rm -rf dist/sardine_GUI_app
 fi
 
-# macOS: zwykły plik wykonywalny nie przechowuje ikony, więc logo
-# ustawiane jest jako ikona pliku w Finderze
-if [ "$(uname)" = "Darwin" ] && [ -f "assets/logo.png" ]; then
+# Zwykły plik wykonywalny nie przechowuje ikony, więc logo ustawiane jest
+# jako ikona pliku w Finderze (wymaga osascript)
+if command -v osascript >/dev/null 2>&1 && [ -f "assets/logo.png" ]; then
     echo "==> Ustawianie ikony logo.png dla plików wykonywalnych..."
     for exe in dist/sardine dist/sardine_GUI; do
         if [ -f "$exe" ]; then
@@ -71,49 +72,10 @@ if [ "$(uname)" = "Darwin" ] && [ -f "assets/logo.png" ]; then
     done
 fi
 
-# Linux: pliki ELF nie przechowują ikon (PyInstaller ignoruje icon=),
-# więc ikona trafia do pliku .desktop oraz do metadanych menedżera plików
-if [ "$(uname)" = "Linux" ] && [ -f "assets/logo.png" ]; then
-    echo "==> Ustawianie ikony logo.png (Linux: plik .desktop + metadane gio)..."
-    cp assets/logo.png dist/sardine.png
-    ICON_PATH="$SCRIPT_DIR/dist/sardine.png"
-
-    DESKTOP_FILE="dist/sardine_GUI.desktop"
-    cat > "$DESKTOP_FILE" <<EOF
-[Desktop Entry]
-Type=Application
-Name=SARDINE
-Comment=Archiwizator SARDINE (.sard / .sard.ine)
-Exec="$SCRIPT_DIR/dist/sardine_GUI" %f
-Icon=$ICON_PATH
-Terminal=false
-Categories=Utility;Archiving;
-StartupWMClass=sardine_GUI
-EOF
-    chmod +x "$DESKTOP_FILE"
-    echo "    utworzono: $DESKTOP_FILE"
-
-    # Ikona pliku w menedżerach plików opartych na GVfs (Nautilus, Nemo, Caja, Thunar)
-    if command -v gio >/dev/null 2>&1; then
-        for exe in dist/sardine dist/sardine_GUI; do
-            if [ -f "$exe" ] && gio set -t string "$exe" metadata::custom-icon "file://$ICON_PATH" 2>/dev/null; then
-                echo "    ikona ustawiona: $exe"
-            fi
-        done
-        gio set -t string "$DESKTOP_FILE" metadata::trusted true 2>/dev/null || true
-    else
-        echo "    (brak polecenia gio - pominięto ikony plików w menedżerze plików)"
-    fi
-fi
-
 echo ""
 echo "==> Gotowe! Pliki wykonywalne znajdują się w katalogu dist/:"
 echo "    dist/sardine      - CLI"
 echo "    dist/sardine_GUI  - GUI"
 if [ -d "dist/sardine_GUI.app" ]; then
-    echo "    dist/sardine_GUI.app - GUI (aplikacja macOS)"
-fi
-if [ -f "dist/sardine_GUI.desktop" ]; then
-    echo "    dist/sardine_GUI.desktop - skrót GUI z ikoną (Linux); aby dodać do menu:"
-    echo "        cp dist/sardine_GUI.desktop ~/.local/share/applications/"
+    echo "    dist/sardine_GUI.app - GUI (aplikacja .app)"
 fi
