@@ -33,9 +33,10 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == CLI_FLAG:
 
 from sardine import ARCHIVE_EXT, COMPRESSED_ARCHIVE_EXTS
 
-from PySide6.QtCore import QFileInfo, QStandardPaths, QProcess, QRectF, QSettings, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QFileInfo, QStandardPaths, QProcess, QRectF, QSettings, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (
-    QColor, QDesktopServices, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap,
+    QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPainterPath, QPalette, QPen,
+    QPixmap, QShortcut,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -201,6 +202,17 @@ APP_STYLESHEET = """
     }
     QPushButton#actionButton:hover { background: #fff1df; border-color: #eab17d; }
     QPushButton#actionButton:pressed { background: #ffe2bb; }
+    QPushButton#historyButton {
+        background: white;
+        border: 1px solid #e0cdb8;
+        border-radius: 8px;
+        font-size: 15pt;
+        font-weight: 700;
+        color: #895322;
+    }
+    QPushButton#historyButton:hover { background: #fff1df; border-color: #eab17d; }
+    QPushButton#historyButton:pressed { background: #ffe2bb; }
+    QPushButton#historyButton:disabled { color: #d6c4b2; border-color: #eee1d3; }
     QLineEdit, QComboBox#compressionCombo {
         background: white;
         padding: 7px 10px;
@@ -305,6 +317,12 @@ DARK_STYLESHEET = APP_STYLESHEET + """
         background: #49382d;
     }
     QPushButton#themeButton:focus { border-color: #ffba79; }
+    QPushButton#historyButton {
+        background: #2a3039; border-color: #46505e; color: #ffba79;
+    }
+    QPushButton#historyButton:hover { background: #39343a; border-color: #d9975c; }
+    QPushButton#historyButton:pressed { background: #49382d; }
+    QPushButton#historyButton:disabled { color: #4f5763; border-color: #39414c; }
     QLineEdit, QComboBox#compressionCombo {
         background: #222830; border-color: #46505e; color: #e4e9ef;
         selection-background-color: #684728; selection-color: #fff3e5;
@@ -641,6 +659,9 @@ class ArchiveWindow(QMainWindow):
             else Path.home()
         )
         self.expanded = True
+        # Historia nawigacji (jak w przeglądarce): "Wstecz" i "Dalej"
+        self.back_history: list[Path] = []
+        self.forward_history: list[Path] = []
         self.settings = QSettings("SARDINE", "SARDINE")
         self.dark_mode = self.settings.value("gui/dark_mode", False, type=bool)
 
@@ -754,6 +775,16 @@ class ArchiveWindow(QMainWindow):
         tools_row.setContentsMargins(10, 10, 10, 10)
         tools_row.setSpacing(7)
 
+        self.back_button = self._history_button("←", "Wstecz (Alt+←)", self.go_back)
+        self.forward_button = self._history_button("→", "Dalej (Alt+→)", self.go_forward)
+        tools_row.addWidget(self.back_button, 0, Qt.AlignmentFlag.AlignBottom)
+        tools_row.addWidget(self.forward_button, 0, Qt.AlignmentFlag.AlignBottom)
+        for sequence, callback in (
+            (QKeySequence.StandardKey.Back, self.go_back),
+            (QKeySequence.StandardKey.Forward, self.go_forward),
+        ):
+            QShortcut(QKeySequence(sequence), self, activated=callback)
+
         path_box = QWidget()
         path_layout = QVBoxLayout(path_box)
         path_layout.setContentsMargins(0, 0, 0, 0)
@@ -795,6 +826,7 @@ class ArchiveWindow(QMainWindow):
         self.tree.itemDoubleClicked.connect(self.activate_item)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.archive_context_menu)
+        self.tree.viewport().installEventFilter(self)
         content.addWidget(self.tree, 1)
 
         bottom = QHBoxLayout()
@@ -805,6 +837,16 @@ class ArchiveWindow(QMainWindow):
         outer.addWidget(main, 1)
 
         self.apply_theme()
+
+    def _history_button(self, text: str, tooltip: str, callback) -> QPushButton:
+        btn = QPushButton(text, objectName="historyButton")
+        btn.setFixedSize(40, 38)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setToolTip(tooltip)
+        btn.setAccessibleName(tooltip.split(" (")[0])
+        btn.setEnabled(False)
+        btn.clicked.connect(callback)
+        return btn
 
     def apply_theme(self):
         self.setPalette(theme_palette(self.dark_mode))
@@ -891,10 +933,64 @@ class ArchiveWindow(QMainWindow):
                 self, "Folder niedostępny", f"Nie znaleziono folderu:\n{path}"
             )
             return
-        self.folder = path
+        self._navigate_to(path)
+
+    def _navigate_to(self, path: Path):
+        """Przechodzi do folderu, zapisując bieżący w historii "Wstecz"."""
+        path = Path(path)
+        if path != self.folder:
+            self.back_history.append(self.folder)
+            self.forward_history.clear()
+            self.folder = path
         self.refresh()
 
+    def _go_through_history(self, source: list[Path], target: list[Path]):
+        # Pomija foldery, które w międzyczasie usunięto lub stały się niedostępne
+        while source:
+            path = source.pop()
+            if path.is_dir():
+                target.append(self.folder)
+                self.folder = path
+                break
+        self.refresh()
+
+    def go_back(self):
+        self._go_through_history(self.back_history, self.forward_history)
+
+    def go_forward(self):
+        self._go_through_history(self.forward_history, self.back_history)
+
+    def _update_history_buttons(self):
+        self.back_button.setEnabled(bool(self.back_history))
+        self.forward_button.setEnabled(bool(self.forward_history))
+
+    def _handle_history_mouse_button(self, event) -> bool:
+        # Boczne przyciski myszy "Wstecz" / "Dalej"
+        if event.button() == Qt.MouseButton.BackButton:
+            self.go_back()
+            return True
+        if event.button() == Qt.MouseButton.ForwardButton:
+            self.go_forward()
+            return True
+        return False
+
+    def mousePressEvent(self, event):
+        if not self._handle_history_mouse_button(event):
+            super().mousePressEvent(event)
+
+    def eventFilter(self, watched, event):
+        # Lista plików przechwytuje kliknięcia, więc boczne przyciski myszy
+        # obsługujemy także na jej obszarze
+        if (
+            watched is self.tree.viewport()
+            and event.type() == QEvent.Type.MouseButtonPress
+            and self._handle_history_mouse_button(event)
+        ):
+            return True
+        return super().eventFilter(watched, event)
+
     def refresh(self):
+        self._update_history_buttons()
         self.path_edit.setText(str(self.folder))
         self.tree.clear()
         try:
@@ -953,14 +1049,12 @@ class ArchiveWindow(QMainWindow):
             self, "Wybierz folder", str(self.folder)
         )
         if selected:
-            self.folder = Path(selected)
-            self.refresh()
+            self._navigate_to(Path(selected))
 
     def open_path(self):
         path = Path(self.path_edit.text().strip().strip('"')).expanduser()
         if path.is_dir():
-            self.folder = path
-            self.refresh()
+            self._navigate_to(path)
         else:
             QMessageBox.warning(
                 self, "Nie znaleziono", "Podana ścieżka nie jest folderem."
@@ -968,8 +1062,7 @@ class ArchiveWindow(QMainWindow):
             self.path_edit.setText(str(self.folder))
 
     def up(self):
-        self.folder = self.folder.parent
-        self.refresh()
+        self._navigate_to(self.folder.parent)
 
     def _open_single_path(self, path: Path):
         if path.is_dir():
@@ -1269,8 +1362,9 @@ class ArchiveWindow(QMainWindow):
                 and archive_path.parent.is_dir()
                 and archive_path.parent.resolve() != self.folder.resolve()
             ):
-                self.folder = archive_path.parent
-            self.refresh()
+                self._navigate_to(archive_path.parent)
+            else:
+                self.refresh()
             if current == "pack" and archive_path is not None:
                 self.select_path(archive_path)
             QMessageBox.information(
