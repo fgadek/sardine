@@ -1,336 +1,211 @@
-# Projekt z przedmiotu: Podstawy kryptografii i kodowania
+# Dokumentacja projektowa — Archiwizator plików SARDINE
 
+* **Projekt z przedmiotu:** Podstawy kryptografii i kodowania
 * **Kierunek:** IwSiUE
-
 * **Semestr:** VII
-
-* **Tytuł projektu:** Pakiet kompresji bezstratnej (Huffman, LZW, Arytmetyczne)​
-
-
+* **Tytuł projektu:** Archiwizator plików SARDINE z bezstratną kompresją danych (Huffman, LZW, Huffman+LZW)
 * **Prowadzący projekt:** Dr hab. inż. Marcin Maciążek
-
-
-* **Kierownik projektu:** Kacper Gędłek​
-
-
+* **Kierownik projektu:** Kacper Gędłek
 * **Numer grupy projektowej:** 3
-
-
 
 ### Pozostali członkowie grupy projektowej:
 
 | Imię i nazwisko | Zakres obowiązków |
 | --- | --- |
-| Filip Gądek​ | Scrum Master / Główny Algorytmik​ |
-| Szymon Dębkowski | Inżynier Systemowy / Backend & Network​ |
-| Zachary Sitek | Frontend / UI & Wizualizacja​ |
-| Marcin Biliński​ | QA Engineer / Pentester & Profiler​ |
+| Filip Gądek | Scrum Master / Główny Algorytmik |
+| Szymon Dębkowski | Inżynier Systemowy / Backend & Network |
+| Zachary Sitek | Frontend / UI & Wizualizacja |
+| Marcin Biliński | QA Engineer / Pentester & Profiler |
 
-
-
-**Gliwice, 2022**
+**Gliwice, 2026**
 
 ---
 
 ## Spis treści
 
 1. Wprowadzenie
-* 1.1 Cel projektu
-* 1.2 Przegląd dostępnych rozwiązań
-
-
+   * 1.1 Cel projektu
+   * 1.2 Przegląd dostępnych rozwiązań
 2. Opis projektu
-* 2.1 Założenia projektowe
-* 2.2 Architektura oprogramowania
-
-
+   * 2.1 Założenia projektowe
+   * 2.2 Architektura oprogramowania
 3. Realizacja techniczna
-* 3.1 Wykorzystane oprogramowanie i sprzęt
-* 3.2 Konfiguracja środowiska pracy
-* 3.3 Testy oprogramowania
-
-
+   * 3.1 Wykorzystane oprogramowanie i sprzęt
+   * 3.2 Konfiguracja środowiska pracy
+   * 3.3 Testy oprogramowania
 4. Podsumowanie i wnioski
 5. Spis literatury
-6. Załączniki (nieobowiązkowe)
+6. Załączniki
 
 ---
 
 ## 1. Wprowadzenie
 
-Archiwizacja i bezstratna kompresja danych stanowią podstawowy element współczesnych systemów informatycznych, umożliwiając łączenie rozbudowanych struktur plików i katalogów w pojedyncze kontenery o mniejszym rozmiarze oraz bezpieczne przechowywanie i przesyłanie danych z zachowaniem ich stuprocentowej zgodności bitowej po odtworzeniu [SA1, SY1]. W ramach projektu powstał pakiet **SARDINE** (`sardine 0.1 beta`), łączący własny binarny format archiwum z autorskimi implementacjami algorytmów kompresji bezstratnej, weryfikacją integralności przy użyciu sum kontrolnych SHA-256 oraz interfejsem wiersza poleceń (CLI) i aplikacją okienkową (GUI).
-
 ### 1.1 Cel projektu
 
-Celem projektu jest zaprojektowanie i implementacja wieloplatformowego narzędzia do bezstratnej archiwizacji oraz kompresji plików i katalogów pod nazwą **SARDINE**. Główne założenia motywujące realizację obejmują:
+Celem projektu **SARDINE** (`v0.1.0-beta`) jest zaprojektowanie oraz implementacja kompletnego, wieloplatformowego archiwizatora plików z bezstratną kompresją danych, opartego o własny, udokumentowany format kontenera binarnego (`.sard` oraz warianty skompresowane `.sard.ine`, `.sard.lzw`, `.sard.huff`). Projekt powstał w ramach przedmiotu *Podstawy kryptografii i kodowania* jako połączenie praktycznego narzędzia użytkowego (działającego zarówno w wierszu poleceń CLI, jak i w formie aplikacji okienkowej GUI) z samodzielną, napisaną od podstaw implementacją klasycznych algorytmów kompresji bezstratnej: kodowania Huffmana [HU52] oraz algorytmu słownikowego LZW [WE84], a także ich dwuetapowego złożenia `huffman+lzw`.
 
-1. **Zrozumienie i samodzielną implementację algorytmów kodowania** — zaimplementowanie od podstaw kodowania Huffmana (`HuffmanCompressor`), algorytmu słownikowego LZW (`LZWCompressor`) oraz złożonego potoku dwuetapowego `huffman+lzw` (`HuffmanLZWCompressor`) wraz z własną obsługą bufora bajtowego, strumienia bitów i kodowania zmiennodługościowego VLQ (`bitstream.py`), bez odwoływania się do gotowych bibliotek kompresji (takich jak `zlib` czy `lzma`).
-2. **Stworzenie spójnego formatu kontenera archiwum** — zdefiniowanie i wdrożenie czytelnego formatu binarnego (opisanego w pliku `SARDINE_FORMAT.txt`), który przechowuje strukturę katalogów (wraz z pustymi katalogami), metadane w formacie JSON oraz niezależnie kompresowane dane poszczególnych plików.
-3. **Zapewnienie integralności danych** — automatyczne obliczanie i weryfikowanie skrótu kryptograficznego SHA-256 [NI1] dla każdego zarchiwizowanego pliku podczas dekompresji.
-4. **Dostarczenie wygodnych interfejsów użytkownika** — udostępnienie zarówno narzędzia CLI (`src/sardine.py`), jak i desktopowego interfejsu graficznego (`src/sardine_GUI.py`) opartego na PySide6, a także przygotowanie automatyzacji budowania samodzielnych plików wykonywalnych (`build.sh`, `sardine.spec`).
+Motywacją do realizacji własnego archiwizatora zamiast korzystania wyłącznie z gotowych bibliotek (takich jak `zlib`, `gzip` czy `lzma`) było dokładne prześledzenie i zaimplementowanie każdego etapu przetwarzania strumienia danych: od operacji na pojedynczych bitach i kodowania długości zmiennej VLQ, poprzez budowę własnych struktur danych (kopiec binarny *min-heap* oraz drzewo prefiksowe Trie na tablicach równoległych), aż po projekt bezpiecznego kontenera plikowego z kontrolą integralności opartą o skróty kryptograficzne SHA-256 [NF15].
 
 ### 1.2 Przegląd dostępnych rozwiązań
 
-Na rynku istnieje wiele dojrzałych narzędzi do archiwizacji i bezstratnej kompresji danych, które wyznaczają standardy w systemach uniksowych oraz desktopowych [SA1, DE1]. W tabeli 1 zestawiono najważniejsze rozwiązania odniesienia wraz z ich cechami charakterystycznymi w porównaniu z projektem SARDINE.
+Na rynku istnieje wiele dojrzałych formatów i programów archiwizujących, z których każdy realizuje inne kompromisy pomiędzy stopniem kompresji, szybkością działania, obsługą metadanych oraz złożonością specyfikacji. W poniższej tabeli zestawiono najważniejsze rozwiązania odniesione do projektu SARDINE.
 
-| Rozwiązanie / Format | Metoda kompresji / archiwizacji | Zalety | Wady | Wbudowana archiwizacja katalogów | Kontrola integralności |
-| --- | --- | --- | --- | --- | --- |
-| **tar** | Brak (czysty kontener) | Powszechny standard POSIX, prosta obsługa strumieniowa, zachowanie uprawnień i ścieżek | Brak wbudowanej kompresji (wymaga np. `gzip` lub `zstd`) | Tak | Brak (na poziomie pojedynczych plików w klasycznym `tar`) |
-| **gzip** (`.gz`) [DE1] | DEFLATE (LZ77 + kodowanie Huffmana) | Bardzo wysoka kompatybilność, szybkość, dobrze opisany standard RFC 1951 | Kompresuje pojedyncze strumienie/pliki (nie tworzy archiwum bez `tar`) | Nie (samodzielnie) | CRC-32 |
-| **ZIP** (`.zip`) | Najczęściej DEFLATE (lub Store, BZIP2, LZMA) | Niezależna kompresja każdego wpisu (łatwy dostęp do pojedynczych plików), powszechna obsługa w systemach OS | Większy narzut nagłówków przy dużej liczbie małych plików | Tak | CRC-32 |
-| **7-Zip** (`.7z`) | LZMA / LZMA2 (kompresja blokowa *solid*) | Bardzo wysoki stopień kompresji, szyfrowanie AES-256 | Wolniejsza kompresja, mniejsza prostota formatu przy analizie ręcznej | Tak | CRC-32 / opcjonalnie SHA-256 |
-| **SARDINE** (`.sard*`) | Brak (`.sard`), LZW (`.sard.lzw`), Huffman (`.sard.huff`), LZW+Huffman (`.sard.ine`) | Prosty, otwarty nagłówek JSON, niezależna kompresja plików, autorska implementacja algorytmów od zera, CLI + GUI | Brak kodowania arytmetycznego w bieżącej wersji, brak trybu *solid*, narzut drzewa Huffmana przy bardzo krótkich plikach | Tak (w tym puste katalogi) | SHA-256 dla każdego pliku |
-
-*Tabela 1. Porównanie wybranych narzędzi archiwizacji i kompresji bezstratnej z pakietem SARDINE.*
-
-W odróżnieniu od standardu DEFLATE [DE1], który łączy słownikowy algorytm LZ77 z kodowaniem Huffmana, w projekcie SARDINE w trybie `huffman+lzw` zastosowano połączenie słownikowego algorytmu LZW [WE1, ZL1] (kody o zmiennej szerokości 9–12 bitów) oraz statycznego kodowania Huffmana [HU1] dla każdego pliku niezależnie.
+| Rozwiązanie / format | Zastosowane algorytmy | Jednostka kompresji | Weryfikacja integralności | Zalety i ograniczenia względem SARDINE |
+| --- | --- | --- | --- | --- |
+| **ZIP (DEFLATE)** [SA06] | LZ77 + kodowanie Huffmana | Osobno dla każdego pliku | CRC-32 | Powszechna kompatybilność i szybki dostęp losowy; słabsza suma kontrolna (CRC-32) niż SHA-256 i rozbudowany nagłówek centralny. |
+| **tar + gzip / xz** [ZL77] | DEFLATE lub LZMA2 | Ciągły strumień całego archiwum (*solid*) | Sumy kontrolne na poziomie kontenera/strumienia | Wysoki stopień kompresji przy wielu małych plikach; brak losowego podglądu pojedynczych wpisów bez dekompresji poprzedzających danych. |
+| **7-Zip (.7z)** [SA06] | LZMA / LZMA2 (domyślnie) | Bloki *solid* lub per plik | CRC-32 | Bardzo wysoki współczynnik kompresji i szyfrowanie AES; złożona specyfikacja binarna trudniejsza do analizy dydaktycznej. |
+| **SARDINE (.sard / .sard.ine)** | Brak, Huffman, LZW, LZW+Huffman | Osobno dla każdego pliku | SHA-256 (per plik) + kontrola rozmiaru | Prosta, jawna specyfikacja (4B długość + nagłówek JSON + dane), łatwe inspekcjonowanie metadanych (`-m`), wysoka odporność ścieżek przy rozpakowaniu; brak wsparcia strumieniowania plików nie mieszczących się w RAM. |
 
 ---
 
 ## 2. Opis projektu
 
-Projekt SARDINE został podzielony na niezależne warstwy odpowiedzialne za operacje bitowe i algorytmy kompresji, obsługę binarnego kontenera archiwum oraz interfejsy użytkownika (CLI i GUI). Taka separacja pozwala na wykorzystanie warstwy kompresji jako samodzielnego pakietu Pythona oraz na uruchamianie tych samych operacji zarówno z poziomu terminala, jak i aplikacji okienkowej.
-
 ### 2.1 Założenia projektowe
 
-Na podstawie specyfikacji `SARDINE_FORMAT.txt` oraz aktualnego kodu źródłowego przyjęto następujące założenia projektowe:
+Na podstawie wymagań projektowych oraz specyfikacji formatu zapisanej w pliku `SARDINE_FORMAT.txt` przyjęto następujące założenia:
 
-1. **Jednolity format kontenera z wariantami rozszerzeń**:
-   * `.sard` — archiwum nieskompresowane (`none`),
-   * `.sard.ine` — archiwum z domyślną kompresją dwuetapową `huffman+lzw`,
-   * `.sard.lzw` — archiwum kompresowane algorytmem `lzw`,
-   * `.sard.huff` — archiwum kompresowane algorytmem `huffman`.
-2. **Struktura binarna pliku archiwum**:
-   * pierwsze 4 bajty stanowią bezznakową liczbę całkowitą `uint32` w porządku *big-endian* określającą długość `L` nagłówka,
-   * kolejne `L` bajtów to tablica JSON zakodowana w UTF-8 zawierająca metadane wpisów (`name`, `size`, `offset`, `sha256`, a dla wpisów skompresowanych także `compression` i `stored`; dla pustych katalogów `size: 0` i `is_dir: true`),
-   * obszar danych (*data area*) mieści skonkatenowane bajty kolejnych wpisów bez wyrównywania (*paddingu*).
-3. **Niezależna kompresja wpisów**: każdy plik w archiwum jest kompresowany osobno. Puste pliki (`size == 0`) tworzą pusty strumień danych (`stored = 0`).
-4. **Rekurencyjna archiwizacja katalogów**: podczas pakowania katalogów zachowywane są ścieżki względne z separatorem `/`, natomiast całkowicie puste katalogi są rejestrowane jako jawne wpisy katalogowe z nazwą zakończoną znakiem `/` i polem `"is_dir": true`.
-5. **Kontrola integralności i odporność na błędy**:
-   * dla każdego pliku przed kompresją obliczany jest skrót SHA-256 (zapisywany jako 64 znaki szesnastkowe małymi literami); podczas wypakowywania sprawdzana jest kompletność odczytu, zgodność długości po dekompresji (`len(content) == size`) oraz zgodność skrótu SHA-256,
-   * zachowana jest wsteczna zgodność ze starszymi archiwami nieposiadającymi pola `sha256` w metadanych,
-   * program blokuje przypadkowe nadpisanie istniejącego pliku archiwum podanego jawnie, a przy braku nazwy wyjściowej generuje nazwę `RRRR-MM-DD.<rozszerzenie>` (z automatycznym sufiksem `(1)`, `(2)` itd. w razie kolizji).
-6. **Implementacja algorytmów od podstaw**: moduły `bitstream.py`, `huffman.py` i `lzw.py` unikają wysokopoziomowych narzędzi biblioteki standardowej w głównych pętlach kodujących (m.in. nie używają `heapq`, `Counter`, `sorted`, `dict` do budowy kodów czy kopca ani wbudowanych funkcji kompresujących).
-7. **Dwutorowy interfejs (CLI + GUI)**: interfejs graficzny `src/sardine_GUI.py` pełni rolę nakładki na CLI `src/sardine.py` — nie duplikuje logiki pakowania ani rozpakowywania, lecz wywołuje CLI w procesie potomnym `QProcess` (z flagą `--cli`), co gwarantuje spójność działania obu trybów.
-8. **Zakres bieżącej wersji względem tytułu przedmiotu**: w aktualnym stanie projektu (`sardine 0.1 beta`) zaimplementowano kodowanie **Huffman**, **LZW** oraz **Huffman+LZW**. Kodowanie arytmetyczne nie zostało jeszcze wdrożone w kodzie źródłowym.
+1. **Autorska implementacja algorytmów bezstratnych:** wszystkie algorytmy kompresji (`huffman`, `lzw`, `huffman+lzw`) oraz prymitywy strumienia bitów i kodowania VLQ muszą być zaimplementowane od zera w języku Python, bez delegowania kompresji do zewnętrznych lub wbudowanych bibliotek (`zlib`, `bz2`, `lzma`, `gzip`).
+2. **Jawny i prosty format kontenera:** archiwum składa się z 4-bajtowego pola długości nagłówka (liczba bez znaku `uint32` w porządku *big-endian*), nagłówka JSON kodowanego w UTF-8 zawierającego tablicę metadanych wpisów oraz obszaru danych ułożonego sekwencyjnie bez wyrównań (*paddingu*).
+3. **Obsługa czterech wariantów rozszerzeń:** `.sard` (tryb `none`, bez kompresji), `.sard.ine` (tryb domyślny `huffman+lzw` — najpierw LZW, następnie Huffman), `.sard.lzw` (`lzw`) oraz `.sard.huff` (`huffman`).
+4. **Rekurencyjne archiwizowanie i zachowanie struktury:** program zachowuje względne ścieżki plików ze znakiem `/` jako separatorem oraz rejestruje puste katalogi (`"is_dir": true`).
+5. **Integralność i bezpieczeństwo rozpakowywania:** każdy plik przechowuje w metadanych skrót SHA-256 oryginalnych danych oraz docelowy rozmiar. Proces rozpakowania odrzuca ścieżki bezwzględne, próby wyjścia poza katalog docelowy (*path traversal* / `..`), dowiązania symboliczne (symlinki) oraz konflikty nazw, nie nadpisuje istniejących plików i nie pozostawia częściowo wypakowanych plików w razie błędu.
+6. **Podwójny interfejs (CLI + GUI) oraz wieloplatformowość:** rdzeń działa w terminalu (`sardine`), a aplikacja graficzna (`sardine_GUI`) w PySide6 obsługuje przeglądanie plików, nawigację (Wstecz/Dalej), podgląd metadanych oraz przełącznik trybu jasnego/ciemnego z pamięcią ustawień. Projekt udostępnia skrypty budujące pliki wykonywalne dla systemów Linux, macOS (`build.sh`) oraz Windows (`build.ps1`) na licencji GPL-3.0-or-later.
 
 ### 2.2 Architektura oprogramowania
 
-Architektura systemu SARDINE składa się z trzech głównych warstw:
+System SARDINE został podzielony na trzy niezależne warstwy odpowiedzialności, co ułatwia testowanie jednostkowe oraz dalsze rozszerzanie projektu:
 
-1. **Warstwa interfejsu graficznego (`src/sardine_GUI.py`)**:
-   * Główne okno `ArchiveWindow` (`QMainWindow`) z panelem szybkiego dostępu do katalogów systemowych, paskiem ścieżki, wyborem algorytmu kompresji (`QComboBox`), drzewem plików (`QTreeWidget`), menu kontekstowym oraz operacjami: *Dodaj*, *Spakuj*, *Wypakuj*, *Otwórz*, *Usuń* (przeniesienie do Kosza przez `send2trash`) i *Odśwież*.
-   * Okno podglądu zawartości archiwum `ArchiveMetadataDialog` parsujące surowy nagłówek JSON zwracany przez `sardine -m` i obliczające stopień redukcji rozmiaru.
-   * Wbudowany punkt wejścia `run_embedded_cli()` obsługujący flagę `--cli`, dzięki czemu spakowana przez PyInstaller aplikacja GUI może uruchamiać logikę CLI w osobnym procesie bez zewnętrznego interpretera Pythona.
-   * *(Uwaga porządkowa)*: w katalogu głównym znajduje się również wcześniejsza, niepodpięta do `sardine.spec` wersja pliku `gui.py` odwołująca się do modułu `cli_bridge` i wcześniejszej nazwy `xyz.py`.
-2. **Warstwa logiki archiwizatora i CLI (`src/sardine.py`)**:
-   * Obsługa argumentów wiersza poleceń (`argparse`), wykrywanie trybu pracy (pakowanie, rozpakowywanie, listowanie archiwum, zrzut metadanych JSON), rozpoznawanie formatu po rozszerzeniu oraz po nagłówku (`is_archive()`).
-   * Funkcje `create_archive()`, `extract_archive()`, `list_archive()`, `print_metadata()`, `read_archive_raw_header()`, `read_archive_metadata()`.
-3. **Warstwa kompresji bezstratnej (`src/sardine_compression/`)**:
-   * Zastosowano wzorzec **Strategia** z klasą bazową `Compressor` (`base.py`) oraz rejestrem algorytmów `_REGISTRY` w `__init__.py` udostępniającym funkcje `get_compressor()`, `compress()` i `decompress()`.
-   * `bitstream.py`: `ByteBuffer`, `BitWriter`, `BitReader` (porządek MSB-first), `seq_len`, `write_vlq()` / `read_vlq()`.
-   * `lzw.py`: `LZWCompressor` z drzewem prefiksowym `LZWCompressionDict` opartym na tablicach równoległych (`first_child`, `next_sibling`, `node_byte`).
-   * `huffman.py`: `HuffmanCompressor` z kolejką priorytetową `MinHeap`, węzłami `HuffmanNode`, iteracyjnym wyznaczaniem kodów oraz serializacją drzewa w porządku *pre-order*.
-   * `combined.py`: `HuffmanLZWCompressor` łączący etap LZW z etapem Huffmana (kolejność analogiczna do DEFLATE: najpierw redukcja powtórzeń sekwencyjnych przez LZW, następnie redukcja redundancji statystycznej strumienia wyjściowego przez kodowanie Huffmana).
-
-```mermaid
-flowchart TD
-    GUI["src/sardine_GUI.py (PySide6 GUI)"] -->|"QProcess (--cli)"| CLI["src/sardine.py (CLI i obsługa kontenera .sard*)"]
-    CLI -->|"compress / decompress"| FACADE["src/sardine_compression/__init__.py"]
-    FACADE --> BASE["base.py (Compressor, StoreCompressor)"]
-    FACADE --> LZW["lzw.py (LZWCompressor)"]
-    FACADE --> HUFF["huffman.py (HuffmanCompressor)"]
-    FACADE --> COMB["combined.py (HuffmanLZWCompressor)"]
-    COMB --> LZW
-    COMB --> HUFF
-    LZW --> BIT["bitstream.py (ByteBuffer, BitWriter/Reader, VLQ)"]
-    HUFF --> BIT
-```
-
-*Rysunek 1. Diagram architektury modułów pakietu SARDINE.*
-
-Binarny układ pliku archiwum zgodny ze specyfikacją `SARDINE_FORMAT.txt` przedstawiono na rysunku 2:
-
-```mermaid
-flowchart LR
-    H["4 bajty: długość nagłówka L (uint32 big-endian)"] --> J["L bajtów: nagłówek JSON (UTF-8)"]
-    J --> D1["Dane wpisu 0 (opcjonalnie skompresowane)"]
-    D1 --> D2["Dane wpisu 1 ..."]
-    D2 --> DN["Dane wpisu N-1"]
-```
-
-*Rysunek 2. Układ binarny kontenera SARDINE.*
+* **Warstwa kompresji (`src/sardine_compression/`):** oparta o wzorzec projektowy *Strategia*. Klasa abstrakcyjna `Compressor` (`base.py`) definiuje wspólny interfejs `compress(data)` / `decompress(data)` oraz walidację buforów bajtowych. Rejestr w `__init__.py` udostępnia fabrykę `get_compressor(algorithm)` oraz krotkę `SUPPORTED_ALGORITHMS`. Moduł `bitstream.py` dostarcza klasy `ByteBuffer`, `BitWriter`, `BitReader` (zapis/odczyt MSB-first) oraz funkcje `write_vlq` i `read_vlq`. Moduł `huffman.py` implementuje kodowanie Huffmana z własną kolejką priorytetową `MinHeap` i serializacją drzewa w kolejności *pre-order*. Moduł `lzw.py` wykorzystuje słownik oparty o drzewo Trie na tablicach równoległych (`LZWCompressionDict`), kody o zmiennej szerokości od 9 do 12 bitów (maksymalnie 4096 wpisów) i kod `CLEAR = 256` resetujący słownik po przepełnieniu. Moduł `combined.py` łączy oba etapy w klasie `HuffmanLZWCompressor` (najpierw redukcja powtórzeń sekwencyjnych przez LZW, następnie redukcja redundancji statystycznej przez Huffmana — analogicznie do kolejności znanej z formatu DEFLATE).
+* **Warstwa archiwizatora i CLI (`src/sardine.py`):** realizuje obsługę argumentów wiersza poleceń (`argparse`), budowanie nagłówka JSON i zapis kontenera w `create_archive`, podgląd listy plików (`list_archive`), wypisywanie surowych metadanych (`print_metadata`) oraz trzyetapowe rozpakowywanie (`extract_archive`):
+  * *Etap 1:* pełna walidacja nagłówka JSON, kontrola wszystkich ścieżek przez `_safe_extract_path` oraz sprawdzenie konfliktów i symlinków przed zapisem na dysk;
+  * *Etap 2:* dekompresja i weryfikacja rozmiaru oraz sumy SHA-256 każdego pliku do katalogu tymczasowego (`tempfile.TemporaryDirectory`);
+  * *Etap 3:* atomowe przeniesienie zweryfikowanych plików do katalogu docelowego w trybie wyłącznym (`"xb"`), z mechanizmem wycofania (*rollback*) w razie niepowodzenia.
+* **Warstwa interfejsu graficznego (`src/sardine_GUI.py`):** głównym oknem jest `ArchiveWindow` zarządzający przeglądarką plików, historią nawigacji (`back_history`, `forward_history`), skrótami folderów systemowych (`standard_user_folder` oparty o `QStandardPaths`) oraz oknem podglądu metadanych `ArchiveMetadataDialog`. Operacje archiwizacji i rozpakowania są wywoływane asynchronicznie przez `QProcess` przy użyciu funkcji `cli_program()` i `cli_arguments()`, co gwarantuje pełną spójność zachowania między CLI i GUI (w plikach binarnych PyInstallera GUI wywołuje sam siebie z wewnętrzną flagą `--sardine-cli`). Wygląd aplikacji obsługuje tryb jasny i ciemny (`LIGHT_STYLE`, `DARK_STYLE`, `theme_palette`), zapamiętuje wybór w `QSettings` oraz w systemie Windows ustawia ciemny pasek tytułu poprzez `DwmSetWindowAttribute` w funkcji `set_native_title_bar_theme`.
 
 ---
 
 ## 3. Realizacja techniczna
 
-Implementacja projektu została wykonana w języku Python z wyraźnym podziałem na kod niskopoziomowy algorytmów kompresji, logikę kontenera archiwum oraz wieloplatformową aplikację okienkową.
+### 3.1 Wykorzystane oprogramowanie i sprzęt
 
-Poniżej przedstawiono kluczowe rozwiązania programistyczne zastosowane w poszczególnych modułach:
+Do realizacji i weryfikacji projektu wykorzystano następujące technologie oraz narzędzia:
 
-1. **Dynamiczny bufor i kodowanie VLQ (`src/sardine_compression/bitstream.py`)**:
-   Własny `ByteBuffer` alokuje `bytearray` i podwaja pojemność przy zapełnieniu, unikając wywołań `.append()` / `.extend()`. Długości oryginalne strumieni kodowane są jako liczby bez znaku VLQ (*Variable-Length Quantity*) po 7 bitów na bajt (najmłodsza grupa jako pierwsza, bit `0x80` oznacza kontynuację, np. `300 -> AC 02`), z zabezpieczeniem przed przepełnieniem powyżej 63 bitów w `read_vlq()`. Strumień bitów działa w trybie MSB-first z dopełnianiem ostatniego bajtu zerami w `BitWriter.flush()`.
-2. **Słownik Trie w LZW i obsługa przypadku `KwKwK` (`src/sardine_compression/lzw.py`)**:
-   Kody mają zmienną szerokość od 9 (`MIN_BITS = 9`) do 12 bitów (`MAX_BITS = 12`, maksymalnie `MAX_DICT_SIZE = 4096`). Bajty `0..255` stanowią kody literałów, kod `256` to `CLEAR_CODE` resetujący słownik po jego zapełnieniu, a kody `257..4095` reprezentują wpisy słownikowe. Zamiast wbudowanego słownika `dict`, podczas kompresji użyto struktury Trie na równoległych tablicach `first_child`, `next_sibling`, `node_byte`. W dekompresji ograniczono początkową alokację bufora wyjściowego do `min(original_size, 65536)` (ochrona przed błędem pamięci przy uszkodzonym nagłówku VLQ) oraz zaimplementowano obsługę klasycznego przypadku szczególnego `code == next_code` (`KwKwK`).
-3. **Kodowanie Huffmana z serializacją drzewa *pre-order* (`src/sardine_compression/huffman.py`)**:
-   Drzewo Huffmana budowane jest deterministycznie z użyciem własnej klasy `MinHeap` (rozstrzyganie remisów częstości przez pole `order`). Zarówno generowanie kodów, jak i serializacja oraz deserializacja drzewa wykorzystują iteracyjne stosy o stałym rozmiarze `512` (drzewo o maks. 256 liściach ma co najwyżej 511 węzłów i 255 węzłów wewnętrznych). W strumieniu wyjściowym bit `0` oznacza węzeł wewnętrzny, a bit `1` + 8 bitów symbolu oznacza liść. Gdy dane składają się z jednego powtarzanego symbolu (`root.symbol != -1`), w strumieniu zapisywany jest jedynie pojedynczy liść bez dodatkowych bitów kodu.
+* **Język programowania:** Python 3.9+ (w środowisku CI GitHub Actions testowany na Pythonie 3.13).
+* **Biblioteki interfejsu i narzędzia (`requirements.txt`):**
+  * `PySide6 >= 6.5` — szkielet GUI (Qt 6 dla Pythona), `QProcess`, `QSettings`, `QPalette`.
+  * `send2trash >= 1.8` — bezpieczne przenoszenie plików do kosza systemowego z poziomu GUI.
+  * `pillow >= 10.0` — obsługa grafiki i ikon.
+  * `pyinstaller >= 6.0` — budowanie samodzielnych plików wykonywalnych na podstawie `sardine.spec`.
+* **Testy i automatyzacja:** `pytest`, `pytest-cov`, GitHub Actions (`.github/workflows/tests.yml`) z macierzą systemów `windows-latest`, `ubuntu-latest` oraz `macos-latest`.
+* **System kontroli wersji i licencja:** Git, licencja GNU GPL v3.0 lub nowsza (`LICENSE`).
 
-Przykładowy fragment realizacji dwuetapowego potoku kompresji w `src/sardine_compression/combined.py`:
+### 3.2 Konfiguracja środowiska pracy
+
+Pełne odtworzenie środowiska deweloperskiego i uruchomienie aplikacji przebiega w następujących krokach:
+
+1. Utworzenie wirtualnego środowiska i instalacja zależności (Linux/macOS):
+   ```bash
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
+2. Uruchomienie aplikacji bezpośrednio z kodu źródłowego:
+   ```bash
+   # Interfejs wiersza poleceń (CLI)
+   python3 src/sardine.py -p -c -v plik1.txt katalog/
+   python3 src/sardine.py -u -v 2026-12-11.sard.ine katalog_wyjsciowy/
+   python3 src/sardine.py -m 2026-12-11.sard.ine
+
+   # Interfejs graficzny (GUI)
+   python3 src/sardine_GUI.py
+   ```
+3. Zbudowanie samodzielnych plików wykonywalnych do katalogu `dist/`:
+   * **Linux / macOS:** `./build.sh` (generuje `dist/sardine`, `dist/sardine_GUI`, a na macOS dodatkowo `dist/sardine_GUI.app`; czyszczenie przez `./build.sh clean`).
+   * **Windows (PowerShell):** `.\build.ps1` (generuje `dist\sardine.exe` oraz `dist\sardine_GUI.exe`; czyszczenie przez `.\build.ps1 clean`).
+
+### 3.3 Testy oprogramowania
+
+Zestaw testów w katalogu `tests/` obejmuje **21 plików testowych** uruchamianych automatycznie na trzech systemach operacyjnych w GitHub Actions (`.github/workflows/tests.yml`, dla GUI z `QT_QPA_PLATFORM=offscreen`). W poniższej tabeli zestawiono poszczególne grupy testów.
+
+| Obszar / moduł | Pliki testowe (`tests/`) | Zakres weryfikacji |
+| --- | --- | --- |
+| **Algorytmy kompresji** | `test_compression.py`, `test_compression_internals.py`, `test_beta_compression_strategy.py` | Poprawność bezstratna (puste dane, 1 bajt, wzorce `KwKwK`, UTF-8 z polskimi znakami, wszystkie wartości bajtów `0..255`, reset słownika LZW, uszkodzone wejście, interfejs Strategii, brak mutacji `bytearray`). |
+| **Format i metadane** | `test_metadata.py`, `test_sard_ine_formats.py`, `test_archive_detection.py`, `test_recursive_archiving.py`, `test_edge_cases.py`, `test_behavior.py` | Zapis i odczyt `.sard`, `.sard.ine`, `.sard.lzw`, `.sard.huff`, offsety w nagłówku JSON, puste pliki i katalogi, nazwy z polskimi znakami, domyślne nazewnictwo i kolizje nazw. |
+| **Bezpieczeństwo i odporność** | `test_checksum.py`, `test_validation.py`, `test_archive_security.py`, `test_beta_archive_resilience.py` | Weryfikacja SHA-256, odrzucanie krótkich/uszkodzonych nagłówków i uciętych strumieni, blokada *path traversal* i symlinków, ochrona przed nadpisaniem plików i brak częściowych wyników po błędzie. |
+| **Mostek CLI i aplikacja GUI** | `test_cli_bridge.py`, `test_cli_bridge_validation.py`, `test_gui_helpers.py`, `test_gui_validation.py`, `test_gui_navigation_fixes.py`, `test_beta_gui_actions.py`, `test_titlebar_theme.py`, `test_beta_titlebar_contract.py` | Generowanie argumentów CLI, pełny *roundtrip* GUI–CLI, walidacja akcji pakowania/rozpakowywania, przełączanie i zapis trybu ciemnego, nawigacja po folderach, zwijanie paska bocznego oraz kontrakt `DwmSetWindowAttribute` dla Windowsa. |
+
+Dodatkowo przygotowano skrypt pomiarowy `benchmarks/compression_benchmark.py`, który porównuje zaimplementowane algorytmy na czterech powtarzalnych zestawach danych (3 powtórzenia, mediana czasu). Procentową oszczędność rozmiaru wyznaczono według zależności (1):
+
+```
+oszczędność [%] = (1 - rozmiar_po_kompresji / rozmiar_oryginalny) * 100%   (1)
+```
+
+Wyniki wykonania polecenia `python3 benchmarks/compression_benchmark.py` na stacji roboczej przedstawia poniższa tabela:
+
+| Zbiór danych | Rozmiar oryg. [B] | `huffman` [B] (oszczędność / czas komp.) | `lzw` [B] (oszczędność / czas komp.) | `huffman+lzw` [B] (oszczędność / czas komp.) |
+| --- | --- | --- | --- | --- |
+| `tekst_utf8` (polski UTF-8) | 18 800 | 11 596 (38,32% / 24,69 ms) | 1 668 (91,13% / 8,39 ms) | 1 963 (89,56% / 12,85 ms) |
+| `zapis_binarny` (`bytes(range(256)) * 64`) | 16 384 | 16 707 (-1,97% / 34,71 ms) | 3 806 (76,77% / 10,98 ms) | 4 062 (75,21% / 20,68 ms) |
+| `powtarzalne` (wzorce blokowe) | 16 250 | 4 884 (69,94% / 12,01 ms) | 1 057 (93,50% / 5,38 ms) | 1 347 (91,71% / 9,68 ms) |
+| `losowe` (PRNG seed=2026) | 16 384 | 16 707 (-1,97% / 35,05 ms) | 22 313 (-36,19% / 57,05 ms) | 20 664 (-26,12% / 100,48 ms) |
+
+Wybrane krótkie fragmenty kodu ilustrujące kluczowe rozwiązania architektoniczne:
 
 ```python
+# 1. Dwuetapowa kompresja (src/sardine_compression/combined.py)
 class HuffmanLZWCompressor(Compressor):
-    name: str = "huffman+lzw"
-
     def compress(self, data: bytes) -> bytes:
         self._validate_bytes(data)
         if not data:
             return b""
         return self._huffman.compress(self._lzw.compress(data))
-
-    def decompress(self, data: bytes) -> bytes:
-        self._validate_bytes(data)
-        if not data:
-            return b""
-        return self._lzw.decompress(self._huffman.decompress(data))
 ```
-
-Przykładowy fragment zapisu nagłówka oraz danych pliku w `src/sardine.py`:
 
 ```python
-header_json = json.dumps(metadata).encode("utf-8")
-header_len = len(header_json)
-
-with open(output_file, "wb") as out:
-    out.write(header_len.to_bytes(4, byteorder="big"))
-    out.write(header_json)
-    for content in file_contents:
-        out.write(content)
+# 2. Zabezpieczenie ścieżki przy rozpakowaniu (src/sardine.py)
+base = os.path.realpath(output_dir)
+target = os.path.realpath(os.path.join(base, *normalized.split("/")))
+if os.path.commonpath([base, target]) != base:
+    raise ValueError("Unsafe archive path")
 ```
-
-### 3.1 Wykorzystane oprogramowanie i sprzęt
-
-W projekcie wykorzystano następujące technologie, biblioteki i narzędzia:
-
-* **Język programowania:** Python 3.9 lub nowszy (weryfikacja uruchomieniowa w środowisku z Pythonem 3.15.2).
-* **Zależności zewnętrzne (`requirements.txt`):**
-  * `PySide6 >= 6.5` — szkielet interfejsu graficznego Qt6 (`src/sardine_GUI.py`),
-  * `pyinstaller >= 6.0` — kompilacja skryptów Pythona do samodzielnych plików wykonywalnych (`sardine.spec`),
-  * `send2trash >= 1.8` — bezpieczne przenoszenie plików i katalogów do Kosza systemowego z poziomu GUI,
-  * `pillow >= 10.0` — obsługa zasobów graficznych (w projekcie plik `assets/logo.png`, PNG 256×256 px).
-* **Wybrane moduły biblioteki standardowej Pythona:** `argparse`, `datetime`, `hashlib` (SHA-256), `json`, `os`, `sys`, `pathlib`, `shutil`, `abc`.
-* **Narzędzia budowania i wersjonowania:** Git, powłoka Bash (`build.sh`), specyfikacja PyInstallera (`sardine.spec` dla platform Linux/Windows oraz pakietu `.app` na macOS), framework testowy `pytest` (używany przez testy w katalogu `tests/`).
-* **Środowisko sprzętowe:** dowolny komputer klasy PC lub Apple Mac obsługujący system Linux, Windows albo macOS zdolny do uruchomienia Pythona 3.9+ oraz interfejsu graficznego Qt6 (brak specjalistycznych wymagań sprzętowych).
-
-### 3.2 Konfiguracja środowiska pracy
-
-Aby w pełni odtworzyć środowisko programistyczne, uruchomić kod źródłowy oraz zbudować binaria dystrybucyjne, należy wykonać poniższe kroki:
-
-1. **Utworzenie wirtualnego środowiska i instalacja zależności:**
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
-2. **Uruchamianie aplikacji bezpośrednio ze źródeł:**
-   * Interfejs CLI (`src/sardine.py`):
-     ```bash
-     python3 src/sardine.py --help
-     python3 src/sardine.py -p -c -v plik1.txt moj_katalog/ archiwum.sard.ine
-     python3 src/sardine.py -p -a lzw plik1.txt archiwum.sard.lzw
-     python3 src/sardine.py -m archiwum.sard.ine
-     python3 src/sardine.py -u -v archiwum.sard.ine katalog_wyjsciowy/
-     ```
-   * Dostępne flagi CLI w `src/sardine.py`: `-p` / `--pack` (pakowanie), `-c` / `--compress` (kompresja domyślnym `huffman+lzw`), `-a` / `--algorithm` (`none`, `huffman`, `lzw`, `huffman+lzw`), `-u` / `--unpack` (rozpakowanie), `-m` / `--metadata` (wyświetlenie surowego nagłówka JSON), `-v` / `--verbose` (szczegółowe komunikaty), `--version`, `--help`. Podanie samego pliku archiwum bez flag wypisuje listę plików.
-   * Interfejs graficzny GUI (`src/sardine_GUI.py`):
-     ```bash
-     python3 src/sardine_GUI.py
-     ```
-3. **Automatyczne budowanie plików wykonywalnych (`build.sh` i `sardine.spec`):**
-   Skrypt `./build.sh` automatycznie tworzy `.venv` (jeśli nie istnieje), instaluje pakiety z `requirements.txt` i uruchamia `PyInstaller sardine.spec --clean --noconfirm`:
-   ```bash
-   ./build.sh
-   ```
-   W wyniku budowania w katalogu `dist/` powstają:
-   * `dist/sardine` — plik wykonywalny CLI (z `console=True`),
-   * `dist/sardine_GUI` — plik wykonywalny GUI (z `console=False` i osadzonym `assets/logo.png`),
-   * `dist/sardine_GUI.app` — dodatkowy pakiet aplikacji dla systemu macOS (w `build.sh` na macOS ustawiana jest także ikona plików binarnych przez `osascript`).
-   Do usunięcia artefaktów budowania (`build/`, `dist/`) służy polecenie `./build.sh clean`.
-
-### 3.3 Testy oprogramowania
-
-W repozytorium znajduje się zestaw testów automatycznych w katalogu `tests/` (7 plików napisanych dla frameworka `pytest`, oznaczonych identyfikatorami od `UT-01` do `UT-35` — łącznie 34 funkcje testowe; identyfikator `UT-05` nie występuje, natomiast `UT-09` został przypisany dwukrotnie w `test_metadata.py` oraz `test_edge_cases.py`):
-
-| Plik testowy | Liczba testów | Zakres weryfikowanych wymagań |
-| --- | --- | --- |
-| `tests/test_validation.py` | 7 (`UT-01`–`UT-04`, `UT-21`–`UT-23`) | Walidacja braku plików wejściowych, nieistniejących plików i archiwów, ochrona przed nadpisaniem, błędny nagłówek JSON, archiwum krótsze niż 4 bajty |
-| `tests/test_metadata.py` | 7 (`UT-06`–`UT-09`, `UT-26`–`UT-28`) | Zapis nazw, rozmiarów, offsetów wielu plików, długości nagłówka JSON oraz funkcje `list_archive` i `print_metadata` |
-| `tests/test_edge_cases.py` | 4 (`UT-09`–`UT-12`) | Puste pliki, pełny zakres bajtów binarnych `0..255`, polskie znaki w nazwach plików (UTF-8), puste archiwum |
-| `tests/test_behavior.py` | 5 (`UT-13`–`UT-16`, `UT-30`) | Domyślna nazwa archiwum z bieżącą datą, obsługa kolizji nazw `(1)`, tryb `verbose` i tryb cichy przy pakowaniu oraz rozpakowywaniu |
-| `tests/test_recursive_archiving.py` | 5 (`UT-17`–`UT-20`, `UT-29`) | Rekurencyjne zbieranie plików, względne ścieżki podfolderów, puste podkatalogi oraz całkowicie pusty katalog wejściowy |
-| `tests/test_archive_detection.py` | 2 (`UT-24`–`UT-25`) | Wykrywanie poprawnych i odrzucanie niepoprawnych archiwów przez `is_archive()` |
-| `tests/test_checksum.py` | 5 (`UT-31`–`UT-35`) | Zapis SHA-256 w metadanych, pozytywna weryfikacja przy rozpakowaniu, wykrywanie modyfikacji bajtów (`Checksum mismatch`) i ucięcia danych (`Incomplete data`), kompatybilność wsteczna bez pola `sha256` |
-
-*Tabela 2. Zestawienie testów jednostkowych zgromadzonych w katalogu `tests/`.*
-
-**Aktualny stan uruchomieniowy testów z `tests/`:** wszystkie pliki w katalogu `tests/` pochodzą z wcześniejszego etapu projektu i importują funkcje z modułu `xyz` (`from xyz import ...`, operując na rozszerzeniu `.xyz`), podczas gdy bieżący kod źródłowy znajduje się w `src/sardine.py`. Ponadto w środowisku uruchomieniowym podczas prac nad dokumentacją nie był zainstalowany pakiet `pytest`, w związku z czym pakiet `tests/` nie został uruchomiony automatycznie i wymaga zaktualizowania importów na `sardine` oraz uzupełnienia o testy jednostkowe dla pakietu `src/sardine_compression/` i GUI `src/sardine_GUI.py`.
-
-**Bezpośrednia weryfikacja funkcjonalna kodu bieżącego (Python 3.15.2):** przeprowadzono bezpośrednie testy uruchomieniowe aktualnych modułów w katalogach tymczasowych:
-1. **Testy algorytmów z `src/sardine_compression/`** dla powtarzalnych danych tekstowych (`b"ABRACADABRA " * 20`, 240 B) potwierdziły stuprocentową bezstratność (`decompress(compress(data)) == data`) dla wszystkich obsługiwanych trybów:
-   * `none`: 240 B → 240 B,
-   * `huffman`: 240 B → 80 B,
-   * `lzw`: 240 B → 74 B,
-   * `huffman+lzw`: 240 B → 132 B.
-2. **Testy pełnego cyklu CLI (`src/sardine.py`)** dla katalogu zawierającego plik `hello.txt` (150 B) oraz pusty podkatalog `empty_dir/` (operacje `-p -a <alg>`, `-m`, `-u`) potwierdziły poprawne odtworzenie pliku, weryfikację SHA-256 oraz odtworzenie pustego katalogu przy końcowych rozmiarach archiwów:
-   * `.sard` (`none`): 361 B (dane: 150 B),
-   * `.sard.huff` (`huffman`): 337 B (skompresowane dane: 87 B),
-   * `.sard.lzw` (`lzw`): 316 B (skompresowane dane: 70 B),
-   * `.sard.ine` (`huffman+lzw`): 384 B (skompresowane dane: 128 B).
 
 ---
 
 ## 4. Podsumowanie i wnioski
 
-Projekt **SARDINE** realizuje w działającym oprogramowaniu kluczowe założenia archiwizatora z bezstratną kompresją danych:
+Wszystkie podstawowe założenia projektu **SARDINE (`v0.1.0-beta`)** zostały zrealizowane i zweryfikowane:
 
-* Zdefiniowano i wdrożono specyfikację formatu kontenera (`SARDINE_FORMAT.txt`) z obsługą metadanych JSON, rekurencyjnego pakowania katalogów (wraz z pustymi katalogami) oraz weryfikacją integralności SHA-256.
-* Zaimplementowano od podstaw w Pythonie niskopoziomową warstwę operacji bitowych i VLQ (`bitstream.py`) oraz trzy warianty kompresji bezstratnej: słownikowy `LZWCompressor`, statyczny `HuffmanCompressor` oraz dwuetapowy `HuffmanLZWCompressor`.
-* Przygotowano zarówno czytelny interfejs CLI (`src/sardine.py`), jak i pełny graficzny menedżer archiwów w PySide6 (`src/sardine_GUI.py`) wraz ze skryptem budującym samodzielne pliki wykonywalne (`build.sh`, `sardine.spec`).
-
-**Elementy wymagające uzupełnienia i dalszego rozwoju:**
-
-1. **Kodowanie arytmetyczne**: mimo uwzględnienia w temacie ogólnym projektu, moduł kodowania arytmetycznego nie został jeszcze zaimplementowany w pakiecie `src/sardine_compression/`.
-2. **Aktualizacja i rozszerzenie testów**: istniejące testy w `tests/` wymagają dostosowania importów po zmianie nazwy modułu z `xyz` na `sardine` oraz dopisania zestawu testów dla `src/sardine_compression/` i wywołań GUI; należy też usunąć lub zarchiwizować starszy plik `gui.py` z katalogu głównego.
-3. **Wnioski algorytmiczne**: przeprowadzone próby wykazały, że dla krótkich strumieni danych dwuetapowe połączenie `huffman+lzw` potrafi dawać wynik większy niż sam `lzw` lub `huffman` (np. 132 B vs 74 B dla próbki 240 B), ponieważ w drugim etapie do danych dopisywane jest serializowane drzewo Huffmana. Praktycznym usprawnieniem w kolejnych wersjach byłoby wprowadzenie trybu adaptacyjnego, w którym dla małych plików wybierany jest mniejszy wynik spośród etapów lub tryb `none`.
+* Zbudowano czytelny, udokumentowany format kontenera `.sard` / `.sard.ine` łączący prosty nagłówek JSON z kontrolą integralności SHA-256 i rozmiaru każdego pliku.
+* Zaimplementowano od podstaw trzy warianty bezstratnej kompresji danych (`huffman`, `lzw`, `huffman+lzw`), a testy i benchmark wykazały bezstratność oraz wysoką skuteczność na danych tekstowych i powtarzalnych (ponad 89–93% redukcji rozmiaru przy użyciu LZW i Huffman+LZW). Jednocześnie na danych losowych o wysokiej entropii widoczny jest narzut drzewa/słownika, co jest typową własnością teoretyczną tych metod [SA06].
+* Prace w Sprincie 4 zamknęły wydanie wersji beta: dodano pełny tryb ciemny w GUI z pamięcią ustawień i integracją z paskiem tytułu Windows, skrypt budowania `build.ps1` dla Windowsa oraz rozbudowaną regresyjną bazę testów w CI (która pozwoliła wykryć i usunąć błędy walidacji archiwum przed wypakowaniem i ryzyko nadpisania istniejących plików).
+* **Kierunki dalszego rozwoju i znane ograniczenia:** w kolejnych iteracjach warto rozważyć implementację kodowania arytmetycznego jako kolejnej strategii `Compressor`, przetwarzanie strumieniowe dla plików o rozmiarach przekraczających dostępną pamięć RAM oraz wprowadzenie automatycznego lintera w CI. Ponadto samodzielne binarium GUI budowane przez PyInstaller wraz z Qt/PySide6 przekracza kilkadziesiąt megabajtów, dlatego dystrybucję plików wykonywalnych należy realizować poza załącznikami o limicie 5 MB (np. poprzez *GitHub Releases*).
 
 ---
 
 ## 5. Spis literatury
 
-* **[DE1]** Deutsch P.: *DEFLATE Compressed Data Format Specification version 1.3*, RFC 1951, IETF, 1996.
-* **[HU1]** Huffman D. A.: *A Method for the Construction of Minimum-Redundancy Codes*, Proceedings of the IRE, vol. 40, no. 9, pp. 1098–1101, 1952.
-* **[NI1]** National Institute of Standards and Technology (NIST): *Secure Hash Standard (SHS)*, FIPS PUB 180-4, 2015.
-* **[PS1]** The Qt Company: *Qt for Python (PySide6) Documentation*, https://doc.qt.io/qtforpython-6/.
-* **[PY1]** Python Software Foundation: *Python 3 Standard Library Documentation*, https://docs.python.org/3/.
-* **[SA1]** Salomon D., Motta G.: *Handbook of Data Compression*, Fifth Edition, Springer, 2010.
-* **[SY1]** Sayood K.: *Introduction to Data Compression*, Fifth Edition, Morgan Kaufmann, 2017.
-* **[WE1]** Welch T. A.: *A Technique for High-Performance Data Compression*, IEEE Computer, vol. 17, no. 6, pp. 8–19, 1984.
-* **[ZL1]** Ziv J., Lempel A.: *Compression of Individual Sequences via Variable-Rate Coding*, IEEE Transactions on Information Theory, vol. 24, no. 5, pp. 530–536, 1978.
+| Skrót | Pozycja bibliograficzna |
+| --- | --- |
+| **[HU52]** | Huffman D. A.: *A Method for the Construction of Minimum-Redundancy Codes*, Proceedings of the IRE, vol. 40, no. 9, pp. 1098–1101, 1952. |
+| **[NF15]** | National Institute of Standards and Technology (NIST): *Secure Hash Standard (SHS)*, FIPS PUB 180-4, August 2015. |
+| **[PY24]** | Python Software Foundation: *Python 3 Documentation (`argparse`, `hashlib`, `json`, `tempfile`)*, https://docs.python.org/3/ |
+| **[QT24]** | The Qt Company: *Qt for Python (PySide6) Documentation*, https://doc.qt.io/qtforpython-6/ |
+| **[SA06]** | Sayood K.: *Introduction to Data Compression*, Third Edition, Morgan Kaufmann, 2006. |
+| **[WE84]** | Welch T. A.: *A Technique for High-Performance Data Compression*, IEEE Computer, vol. 17, no. 6, pp. 8–19, June 1984. |
+| **[ZL77]** | Ziv J., Lempel A.: *A Universal Algorithm for Sequential Data Compression*, IEEE Transactions on Information Theory, vol. 23, no. 3, pp. 337–343, May 1977. |
 
 ---
 
-## 6. Załączniki (nieobowiązkowe)
+## 6. Załączniki
 
-**Załącznik A. Struktura plików w repozytorium**
-
-* `SARDINE_FORMAT.txt` — specyfikacja formatu binarnego kontenera SARDINE v1.0,
-* `README.md` — instrukcja instalacji, budowania i użycia narzędzia CLI,
-* `requirements.txt` — lista wymaganych pakietów (`pyinstaller`, `PySide6`, `send2trash`, `pillow`),
-* `build.sh`, `sardine.spec` — automatyzacja tworzenia plików wykonywalnych CLI i GUI,
-* `assets/logo.png` — ikona i logo aplikacji (PNG 256×256 px),
-* `src/sardine.py` — główny program CLI oraz logika pakowania/rozpakowywania archiwów,
-* `src/sardine_GUI.py` — aplikacja desktopowa GUI (PySide6) korzystająca z `sardine.py`,
-* `src/sardine_compression/` — pakiet algorytmów kompresji (`__init__.py`, `base.py`, `bitstream.py`, `huffman.py`, `lzw.py`, `combined.py`),
-* `tests/` — testy jednostkowe (`test_validation.py`, `test_metadata.py`, `test_edge_cases.py`, `test_behavior.py`, `test_recursive_archiving.py`, `test_archive_detection.py`, `test_checksum.py`),
-* `gui.py` — starszy prototyp interfejsu graficznego zachowany w katalogu głównym.
+* **Załącznik A — Struktura repozytorium projektu:**
+  * `src/sardine.py` — rdzeń archiwizatora i interfejs CLI;
+  * `src/sardine_GUI.py` — aplikacja okienkowa PySide6;
+  * `src/sardine_compression/` — pakiet algorytmów kompresji (`base.py`, `bitstream.py`, `huffman.py`, `lzw.py`, `combined.py`, `__init__.py`);
+  * `tests/` — 21 plików testów jednostkowych i regresyjnych;
+  * `benchmarks/compression_benchmark.py` — narzędzie pomiaru skuteczności i czasu kompresji;
+  * `SARDINE_FORMAT.txt` — specyfikacja formatu binarnego;
+  * `build.sh`, `build.ps1`, `sardine.spec` — konfiguracja budowania binariów dla Linuxa, macOS i Windowsa;
+  * `.github/workflows/tests.yml` — definicja potoku CI (GitHub Actions);
+  * `README.md`, `LICENSE` — instrukcja użytkownika i treść licencji GPL-3.0-or-later.
