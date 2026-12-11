@@ -115,4 +115,9 @@ app = BUNDLE(
     name='sardine_GUI.app',
     icon=ICON,
     bundle_identifier=None,
+    version='0.1.0-beta',
+    info_plist={
+        'CFBundleShortVersionString': '0.1.0-beta',
+        'CFBundleVersion': '0.1.0',
+    },
 )

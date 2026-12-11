@@ -6,6 +6,8 @@
 
 Proste narzędzie CLI do archiwizacji z kompresją plików w formacie `.sard.ine`.
 
+**Aktualna wersja:** 0.1.0-beta
+
 ## Wymagania
 
 - Python 3.9+
@@ -150,5 +152,9 @@ Gdy na wejściu podany zostanie plik `.sard` bez dodatkowych parametrów trybu p
 
 ```bash
 sardine --help
-sardine --version
+sardine --version   # wypisuje: sardine 0.1.0-beta
 ```
+
+## Licencja
+
+Projekt jest udostępniany na licencji [GNU General Public License v3.0 lub nowszej](LICENSE) (GPL-3.0-or-later).

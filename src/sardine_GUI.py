@@ -31,7 +31,7 @@ def run_embedded_cli(arguments: list[str]) -> int:
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == CLI_FLAG:
     sys.exit(run_embedded_cli(sys.argv[2:]))
 
-from sardine import ARCHIVE_EXT, COMPRESSED_ARCHIVE_EXTS
+from sardine import ARCHIVE_EXT, COMPRESSED_ARCHIVE_EXTS, VERSION
 
 from PySide6.QtCore import QEvent, QFileInfo, QStandardPaths, QProcess, QRectF, QSettings, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (
@@ -1403,6 +1403,8 @@ class ArchiveWindow(QMainWindow):
 def launch_gui(initial_folder: Path | None = None) -> int:
     """Starts the SARDINE Qt event loop and returns the exit status code."""
     app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName("SARDINE")
+    app.setApplicationVersion(VERSION)
     if LOGO_PATH.is_file():
         app.setWindowIcon(QIcon(str(LOGO_PATH)))
     window = ArchiveWindow(initial_folder=initial_folder)

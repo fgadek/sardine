@@ -13,8 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from sardine_compression import SUPPORTED_ALGORITHMS, compress, decompress
 
-VERSION = "0.1"
-VERSION_STAGE = "beta"
+VERSION = "0.1.0-beta"
 
 ARCHIVE_EXT = ".sard"
 DEFAULT_COMPRESSION = "huffman+lzw"
@@ -507,7 +506,7 @@ def main():
       help="Show this help message",
   )
   parser.add_argument(
-      "--version", action="version", version=f"sardine {VERSION} {VERSION_STAGE}",
+      "--version", action="version", version=f"sardine {VERSION}",
       help="Show program's version number",
   )
   parser.add_argument(
