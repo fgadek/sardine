@@ -33,7 +33,7 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == CLI_FLAG:
 
 from sardine import ARCHIVE_EXT, COMPRESSED_ARCHIVE_EXTS
 
-from PySide6.QtCore import QFileInfo, QProcess, QRectF, QSettings, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QFileInfo, QStandardPaths, QProcess, QRectF, QSettings, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QColor, QDesktopServices, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap,
 )
@@ -209,9 +209,17 @@ APP_STYLESHEET = """
         min-height: 22px;
     }
     QComboBox#compressionCombo {
+        padding-right: 36px;
         min-width: 215px;
         font-weight: 600;
         color: #6b3d17;
+    }
+    QComboBox#compressionCombo::drop-down {
+        subcontrol-origin: padding;
+        subcontrol-position: top right;
+        width: 30px;
+        border: none;
+        background: transparent;
     }
     QComboBox#compressionCombo:hover {
         border-color: #eab17d;
@@ -575,6 +583,39 @@ def set_native_title_bar_theme(window, dark: bool) -> None:
         pass
 
 
+def standard_user_folder(location: QStandardPaths.StandardLocation) -> Path:
+    """Use redirected OS paths (e.g. OneDrive Desktop), not hardcoded names."""
+    value = QStandardPaths.writableLocation(location)
+    return Path(value) if value else Path.home()
+
+
+
+class CompressionComboBox(QComboBox):
+    """Draw a centered dropdown arrow in dark and light mode."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.dark_arrow = False
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        color = "#ffba79" if self.dark_arrow else "#6b3d17"
+        pen = QPen(QColor(color))
+        pen.setWidth(2)
+        painter.setPen(pen)
+
+        x = self.width() - 15
+        y = self.height() // 2
+
+        painter.drawLine(x - 5, y - 2, x, y + 3)
+        painter.drawLine(x, y + 3, x + 5, y - 2)
+        painter.end()
+
+
 class ArchiveWindow(QMainWindow):
     """Main SARDINE file navigator and archive GUI window."""
 
@@ -655,9 +696,9 @@ class ArchiveWindow(QMainWindow):
         self.nav_buttons = []
         shortcuts = [
             ("Folder domowy", self.folder_home, "Dom", self._folder_icon(Path.home())),
-            ("Pulpit", self.folder_desktop, "Pulpit", self._folder_icon(Path.home() / "Desktop")),
-            ("Dokumenty", self.folder_documents, "Dok.", self._folder_icon(Path.home() / "Documents")),
-            ("Pobrane", self.folder_downloads, "Pobr.", self._folder_icon(Path.home() / "Downloads")),
+            ("Pulpit", self.folder_desktop, "Pulpit", self._folder_icon(standard_user_folder(QStandardPaths.StandardLocation.DesktopLocation))),
+            ("Dokumenty", self.folder_documents, "Dok.", self._folder_icon(standard_user_folder(QStandardPaths.StandardLocation.DocumentsLocation))),
+            ("Pobrane", self.folder_downloads, "Pobr.", self._folder_icon(standard_user_folder(QStandardPaths.StandardLocation.DownloadLocation))),
             ("Wyżej", self.up, "Wyżej", build_sardine_action_icon("up")),
             ("Wybierz folder...", self.select_folder, "Folder", build_sardine_action_icon("folder")),
         ]
@@ -690,7 +731,7 @@ class ArchiveWindow(QMainWindow):
 
         compression_label = QLabel("Kompresja:", objectName="sectionLabel")
         header.addWidget(compression_label)
-        self.compression_combo = QComboBox(objectName="compressionCombo")
+        self.compression_combo = CompressionComboBox(objectName="compressionCombo")
         self.compression_combo.setCursor(Qt.CursorShape.PointingHandCursor)
         self.compression_combo.setToolTip(
             "Algorytm kompresji: .sard bez kompresji, .sard.ine (Huffman + LZW), "
@@ -772,6 +813,8 @@ class ArchiveWindow(QMainWindow):
         label = "Włącz tryb jasny" if self.dark_mode else "Włącz tryb ciemny"
         self.theme_button.setToolTip(label)
         self.theme_button.setAccessibleName(label)
+        self.compression_combo.dark_arrow = self.dark_mode
+        self.compression_combo.update()
         set_native_title_bar_theme(self, self.dark_mode)
 
     def toggle_theme(self):
@@ -818,8 +861,10 @@ class ArchiveWindow(QMainWindow):
         self.sidebar.setFixedWidth(220 if self.expanded else 80)
         self.brand_title.setVisible(self.expanded)
         self.nav_title.setVisible(self.expanded)
-        self.toggle.setText("Zwiń panel" if self.expanded else "Rozwiń")
-        self.toggle.setToolTip("Zwiń lub rozwiń boczny panel")
+        self.toggle.setText("Zwiń panel" if self.expanded else "›")
+        label = "Zwiń panel" if self.expanded else "Rozwiń panel"
+        self.toggle.setToolTip(label)
+        self.toggle.setAccessibleName(label)
         for button, name, short_label in self.nav_buttons:
             button.setText(name if self.expanded else "")
             if not self.expanded:
@@ -831,13 +876,13 @@ class ArchiveWindow(QMainWindow):
         self.set_folder(Path.home())
 
     def folder_desktop(self):
-        self.set_folder(Path.home() / "Desktop")
+        self.set_folder(standard_user_folder(QStandardPaths.StandardLocation.DesktopLocation))
 
     def folder_documents(self):
-        self.set_folder(Path.home() / "Documents")
+        self.set_folder(standard_user_folder(QStandardPaths.StandardLocation.DocumentsLocation))
 
     def folder_downloads(self):
-        self.set_folder(Path.home() / "Downloads")
+        self.set_folder(standard_user_folder(QStandardPaths.StandardLocation.DownloadLocation))
 
     def set_folder(self, path: Path):
         path = Path(path)
@@ -1061,7 +1106,9 @@ class ArchiveWindow(QMainWindow):
             return
         path = Path(item.data(0, Qt.ItemDataRole.UserRole))
         kind = self._archive_kind(path) if path.is_file() else None
-        selected = self.selected_paths() or [path]
+        selected = self.selected_paths()
+        if path not in selected:
+            selected = [path]
         menu = QMenu(self)
 
         if kind is not None:
@@ -1075,7 +1122,7 @@ class ArchiveWindow(QMainWindow):
             elif chosen == action_unpack:
                 self._unpack_to_chosen_folder(path)
             elif chosen == action_delete:
-                self.delete_item()
+                self.delete_paths(selected)
         else:
             action_open = menu.addAction("Otwórz")
             action_pack_compressed = menu.addAction(
@@ -1092,7 +1139,7 @@ class ArchiveWindow(QMainWindow):
             elif chosen == action_pack_sard:
                 self.pack_as_sard_only(selected)
             elif chosen == action_delete:
-                self.delete_item()
+                self.delete_paths(selected)
 
     def run_cli(self, operation: str, **kwargs):
         """Runs the sardine CLI as a child process without invoking a shell."""
@@ -1245,7 +1292,9 @@ class ArchiveWindow(QMainWindow):
         super().closeEvent(event)
 
     def delete_item(self):
-        paths = self.selected_paths()
+        self.delete_paths(self.selected_paths())
+
+    def delete_paths(self, paths: list[Path]):
         if not paths:
             QMessageBox.information(self, "Usuń", "Zaznacz pliki do usunięcia.")
             return
