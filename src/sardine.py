@@ -271,8 +271,7 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
     print(f"Error: Archive '{archive_path}' does not exist or is not a file.")
     sys.exit(1)
 
-  if output_dir and not os.path.exists(output_dir):
-    os.makedirs(output_dir, exist_ok=True)
+  destination = output_dir if output_dir else os.getcwd()
 
   with open(archive_path, "rb") as f:
     # Read header length
@@ -283,17 +282,91 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
 
     header_len = int.from_bytes(len_bytes, byteorder="big")
     header_json = f.read(header_len).decode("utf-8")
+
     try:
       metadata = json.loads(header_json)
     except Exception:
       print("Error: Invalid archive format.")
       sys.exit(1)
 
+    # Sprawdzamy wszystkie sciezki PRZED rozpoczeciem rozpakowywania.
+    # Dzieki temu konflikt nie powoduje czesciowego wypakowania archiwum.
+    planned_paths = set()
+
+    for meta in metadata:
+      filename = meta["name"]
+      is_dir = meta.get("is_dir", False) or filename.endswith("/")
+
+      target_path = _safe_extract_path(destination, filename)
+      normalized_path = os.path.normcase(os.path.abspath(target_path))
+
+      # Dwa wpisy archiwum nie moga wskazywac tego samego miejsca.
+      if normalized_path in planned_paths:
+        print(f"Error: Duplicate archive entry '{filename}'.")
+        sys.exit(1)
+
+      planned_paths.add(normalized_path)
+
+      if is_dir:
+        # Istniejacy katalog jest dozwolony, ale plik w jego miejscu nie.
+        if os.path.lexists(target_path) and not os.path.isdir(target_path):
+          print(f"Error: Path conflict for directory '{target_path}'.")
+          sys.exit(1)
+      else:
+        # Nie nadpisujemy zadnych istniejacych plikow.
+        if os.path.lexists(target_path):
+          print(f"Error: File already exists: '{target_path}'.")
+          sys.exit(1)
+
+      # Weryfikujemy tez, czy katalog nadrzedny nie jest plikiem.
+      parent_dir = os.path.dirname(target_path)
+      while parent_dir:
+        if os.path.lexists(parent_dir) and not os.path.isdir(parent_dir):
+          print(f"Error: Parent path is not a directory: '{parent_dir}'.")
+          sys.exit(1)
+
+        next_parent = os.path.dirname(parent_dir)
+        if next_parent == parent_dir:
+          break
+        parent_dir = next_parent
+
+    # Sprawdzamy rowniez konflikty pomiedzy wpisami wewnatrz archiwum.
+    for meta in metadata:
+      filename = meta["name"]
+      target_path = _safe_extract_path(destination, filename)
+
+      parent_dir = os.path.dirname(target_path)
+      while parent_dir:
+        normalized_parent = os.path.normcase(os.path.abspath(parent_dir))
+
+        if normalized_parent in planned_paths:
+          parent_is_directory = any(
+              os.path.normcase(os.path.abspath(
+                  _safe_extract_path(destination, entry["name"])
+              )) == normalized_parent
+              and (
+                  entry.get("is_dir", False)
+                  or entry["name"].endswith("/")
+              )
+              for entry in metadata
+          )
+
+          if not parent_is_directory:
+            print(f"Error: Archive path conflict for '{filename}'.")
+            sys.exit(1)
+
+        next_parent = os.path.dirname(parent_dir)
+        if next_parent == parent_dir:
+          break
+        parent_dir = next_parent
+
+    # Dopiero po przejsciu kontroli tworzymy katalog docelowy.
+    os.makedirs(destination, exist_ok=True)
+
     if verbose:
       print(f"Extracting archive: {archive_path}")
 
     for meta in metadata:
-
       filename = meta["name"]
       size = meta["size"]
       algorithm = meta.get("compression")
@@ -301,23 +374,21 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
       content = f.read(stored)
       is_dir = meta.get("is_dir", False) or filename.endswith("/")
 
-      # Sprawdzenie, czy archiwum zawiera komplet danych pliku
       if not is_dir and len(content) != stored:
         print(f"Error: Incomplete data for file '{filename}'.")
         sys.exit(1)
 
-      # Dekompresja zawartosci pliku (archiwa .sard.ine / .sard.lzw / .sard.huff)
       if not is_dir and algorithm:
         try:
           content = decompress(content, algorithm)
         except Exception:
           print(f"Error: Failed to decompress file '{filename}'.")
           sys.exit(1)
+
         if len(content) != size:
           print(f"Error: Incomplete data for file '{filename}'.")
           sys.exit(1)
 
-      # Weryfikacja SHA256, jesli suma znajduje sie w metadanych
       if not is_dir and "sha256" in meta:
         expected_checksum = meta["sha256"]
         actual_checksum = hashlib.sha256(content).hexdigest()
@@ -326,22 +397,24 @@ def extract_archive(archive_path, output_dir=None, verbose=False):
           print(f"Error: Checksum mismatch for file '{filename}'.")
           sys.exit(1)
 
-      # Bezpieczne wyznaczenie sciezki rozpakowania
-      target_path = _safe_extract_path(
-          output_dir if output_dir else os.getcwd(),
-          filename,
-      )
+      target_path = _safe_extract_path(destination, filename)
 
       if is_dir:
         os.makedirs(target_path, exist_ok=True)
+
         if verbose:
           print(f"Extracted directory: {target_path}")
       else:
         parent_dir = os.path.dirname(target_path)
+
         if parent_dir:
           os.makedirs(parent_dir, exist_ok=True)
-        with open(target_path, "wb") as out:
+
+        # "xb" zabezpiecza przed nadpisaniem, nawet jesli plik
+        # pojawil sie po wstepnym sprawdzeniu.
+        with open(target_path, "xb") as out:
           out.write(content)
+
         if verbose:
           print(f"Extracted: {target_path}")
 

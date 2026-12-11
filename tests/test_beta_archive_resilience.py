@@ -106,18 +106,61 @@ def test_symlink_cannot_escape_extraction_folder(tmp_path):
         _safe_extract_path(str(destination), "link/secret.txt")
 
 
-@pytest.mark.xfail(reason="Znany problem beta: wypakowywanie nadpisuje istniejace pliki bez pytania.", strict=False)
 def test_extraction_should_not_silently_overwrite_existing_file(tmp_path):
-    """Oczekiwane zachowanie na przyszlosc; aktualnie test oznaczony jako xfail."""
+    """Istniejacy plik nie moze zostac nadpisany podczas rozpakowywania."""
     source = tmp_path / "dane.txt"
     source.write_bytes(b"Z ARCHIWUM")
+
     archive = tmp_path / "dane.sard"
     create_archive([str(source)], str(archive))
 
     target = tmp_path / "out"
     target.mkdir()
+
     existing = target / source.name
     existing.write_bytes(b"WAZNE")
 
-    extract_archive(str(archive), str(target))
+    with pytest.raises(SystemExit) as exc:
+        extract_archive(str(archive), str(target))
+
+    assert exc.value.code == 1
     assert existing.read_bytes() == b"WAZNE"
+
+def test_extraction_conflict_does_not_partially_extract(tmp_path):
+    """Konflikt przy ostatnim pliku blokuje rozpakowanie calego archiwum."""
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+
+    first = source_dir / "pierwszy.txt"
+    second = source_dir / "drugi.txt"
+    third = source_dir / "trzeci.txt"
+
+    first.write_bytes(b"PLIK PIERWSZY")
+    second.write_bytes(b"PLIK DRUGI")
+    third.write_bytes(b"PLIK TRZECI")
+
+    archive = tmp_path / "test.sard"
+
+    create_archive(
+        [str(first), str(second), str(third)],
+        str(archive),
+    )
+
+    target = tmp_path / "output"
+    target.mkdir()
+
+    # Konflikt wystepuje dopiero przy trzecim pliku.
+    existing = target / "trzeci.txt"
+    existing.write_bytes(b"WAZNE DANE UZYTKOWNIKA")
+
+    with pytest.raises(SystemExit) as exc:
+        extract_archive(str(archive), str(target))
+
+    assert exc.value.code == 1
+
+    # Istniejacy plik pozostaje nienaruszony.
+    assert existing.read_bytes() == b"WAZNE DANE UZYTKOWNIKA"
+
+    # Zaden z poprzednich plikow nie zostal rozpakowany.
+    assert not (target / "pierwszy.txt").exists()
+    assert not (target / "drugi.txt").exists()

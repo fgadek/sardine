@@ -155,3 +155,39 @@ def test_metadata_parser_handles_valid_and_invalid_output(text, expected_names):
         assert result is None
     else:
         assert [entry["name"] for entry in result] == expected_names
+
+def test_gui_displays_error_after_failed_extraction(window, monkeypatch):
+    """GUI powinno wyswietlic blad, gdy rozpakowywanie sie nie powiedzie."""
+    from PySide6.QtWidgets import QMessageBox
+
+    messages = []
+
+    monkeypatch.setattr(
+        QMessageBox,
+        "critical",
+        lambda parent, title, text: messages.append(
+            ("critical", title, text)
+        ),
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda parent, title, text: messages.append(
+            ("information", title, text)
+        ),
+    )
+
+    window.operation = "unpack"
+    window.output_stdout = "Error: File already exists: dane.txt"
+    window.output_stderr = ""
+    window.finished_handled = False
+    window.was_cancelled = False
+    window.progress_dialog = None
+    window.process = None
+
+    window.finish_operation(False, "Kod wyjścia: 1")
+
+    assert len(messages) == 1
+    assert messages[0][0] == "critical"
+    assert "File already exists" in messages[0][2]
+    assert window.finished_handled is True
