@@ -52,9 +52,9 @@ Do wyczyszczenia katalogów po kompilacji (`build\`, `dist\`):
 
 | Plik | System | Opis |
 |---|---|---|
-| `dist/sardine` | Linux, macOS | Program wiersza poleceń (CLI) – archiwizacja, kompresja, rozpakowywanie i podgląd archiwów. Uruchamiany z terminala. |
-| `dist/sardine_GUI` | Linux, macOS | Program z interfejsem graficznym – nakładka na CLI |
-| `dist/sardine_GUI.app` | tylko macOS | Ten sam program graficzny w postaci aplikacji macOS – można go przenieść do katalogu `Aplikacje`. |
+| `dist/sardine` | Linux, macOS | Program wiersza poleceń (CLI) |
+| `dist/sardine_GUI` | Linux, macOS | Program z interfejsem graficznym (GUI) |
+| `dist/sardine_GUI.app` | tylko macOS | Aplikacja macOS z interfejsem graficznym (GUI) |
 
 Katalog `build/` zawiera pliki tymczasowe PyInstallera i nie jest potrzebny do działania programów.
 
@@ -62,8 +62,8 @@ Katalog `build/` zawiera pliki tymczasowe PyInstallera i nie jest potrzebny do d
 
 | Plik | Opis |
 |---|---|
-| `dist\sardine.exe` | Program wiersza poleceń (CLI) – archiwizacja, kompresja, rozpakowywanie i podgląd archiwów. Uruchamiany z PowerShella lub wiersza poleceń (`cmd`). |
-| `dist\sardine_GUI.exe` | Program z interfejsem graficznym – nakładka na CLI. Uruchamiany bez okna konsoli, np. dwuklikiem w Eksploratorze plików. |
+| `dist\sardine.exe` | Program wiersza poleceń (CLI) |
+| `dist\sardine_GUI.exe` | Program z interfejsem graficznym (GUI) |
 
 Katalog `build\` zawiera pliki tymczasowe PyInstallera i nie jest potrzebny do działania programów.
 
