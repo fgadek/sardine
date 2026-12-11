@@ -164,3 +164,33 @@ def test_extraction_conflict_does_not_partially_extract(tmp_path):
     # Zaden z poprzednich plikow nie zostal rozpakowany.
     assert not (target / "pierwszy.txt").exists()
     assert not (target / "drugi.txt").exists()
+
+def test_corrupted_archive_does_not_leave_partially_extracted_files(tmp_path):
+    """Uszkodzone archiwum nie powinno pozostawiac czesciowych danych."""
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+
+    first = source_dir / "pierwszy.txt"
+    second = source_dir / "drugi.txt"
+
+    first.write_bytes(b"PIERWSZY PLIK")
+    second.write_bytes(b"DRUGI PLIK")
+
+    archive = tmp_path / "test.sard"
+    create_archive([str(first), str(second)], str(archive))
+
+    # Uszkadzamy koniec archiwum, czyli dane ostatniego pliku.
+    data = archive.read_bytes()
+    archive.write_bytes(data[:-5])
+
+    target = tmp_path / "output"
+
+    with pytest.raises(SystemExit) as exc:
+        extract_archive(str(archive), str(target))
+
+    assert exc.value.code == 1
+
+    # Rozpakowywanie powinno byc operacja bez pozostawiania
+    # czesciowo wypakowanych plikow przy bledzie archiwum.
+    assert not (target / "pierwszy.txt").exists()
+    assert not (target / "drugi.txt").exists()

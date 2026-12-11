@@ -266,160 +266,232 @@ def _safe_extract_path(output_dir, filename):
     return target
 
 
+
 def extract_archive(archive_path, output_dir=None, verbose=False):
+  import tempfile
+  import shutil
+
   if not os.path.isfile(archive_path):
     print(f"Error: Archive '{archive_path}' does not exist or is not a file.")
     sys.exit(1)
 
-  destination = output_dir if output_dir else os.getcwd()
+  destination = os.path.abspath(output_dir or os.getcwd())
 
   with open(archive_path, "rb") as f:
-    # Read header length
     len_bytes = f.read(4)
-    if not len_bytes or len(len_bytes) < 4:
+    if len(len_bytes) != 4:
       print("Error: Invalid archive format.")
       sys.exit(1)
 
     header_len = int.from_bytes(len_bytes, byteorder="big")
-    header_json = f.read(header_len).decode("utf-8")
 
     try:
+      header_json = f.read(header_len).decode("utf-8")
       metadata = json.loads(header_json)
-    except Exception:
+
+      if not isinstance(metadata, list):
+        raise ValueError("Invalid metadata")
+
+    except (ValueError, UnicodeError, TypeError):
       print("Error: Invalid archive format.")
       sys.exit(1)
-
-    # Sprawdzamy wszystkie sciezki PRZED rozpoczeciem rozpakowywania.
-    # Dzieki temu konflikt nie powoduje czesciowego wypakowania archiwum.
-    planned_paths = set()
-
-    for meta in metadata:
-      filename = meta["name"]
-      is_dir = meta.get("is_dir", False) or filename.endswith("/")
-
-      target_path = _safe_extract_path(destination, filename)
-      normalized_path = os.path.normcase(os.path.abspath(target_path))
-
-      # Dwa wpisy archiwum nie moga wskazywac tego samego miejsca.
-      if normalized_path in planned_paths:
-        print(f"Error: Duplicate archive entry '{filename}'.")
-        sys.exit(1)
-
-      planned_paths.add(normalized_path)
-
-      if is_dir:
-        # Istniejacy katalog jest dozwolony, ale plik w jego miejscu nie.
-        if os.path.lexists(target_path) and not os.path.isdir(target_path):
-          print(f"Error: Path conflict for directory '{target_path}'.")
-          sys.exit(1)
-      else:
-        # Nie nadpisujemy zadnych istniejacych plikow.
-        if os.path.lexists(target_path):
-          print(f"Error: File already exists: '{target_path}'.")
-          sys.exit(1)
-
-      # Weryfikujemy tez, czy katalog nadrzedny nie jest plikiem.
-      parent_dir = os.path.dirname(target_path)
-      while parent_dir:
-        if os.path.lexists(parent_dir) and not os.path.isdir(parent_dir):
-          print(f"Error: Parent path is not a directory: '{parent_dir}'.")
-          sys.exit(1)
-
-        next_parent = os.path.dirname(parent_dir)
-        if next_parent == parent_dir:
-          break
-        parent_dir = next_parent
-
-    # Sprawdzamy rowniez konflikty pomiedzy wpisami wewnatrz archiwum.
-    for meta in metadata:
-      filename = meta["name"]
-      target_path = _safe_extract_path(destination, filename)
-
-      parent_dir = os.path.dirname(target_path)
-      while parent_dir:
-        normalized_parent = os.path.normcase(os.path.abspath(parent_dir))
-
-        if normalized_parent in planned_paths:
-          parent_is_directory = any(
-              os.path.normcase(os.path.abspath(
-                  _safe_extract_path(destination, entry["name"])
-              )) == normalized_parent
-              and (
-                  entry.get("is_dir", False)
-                  or entry["name"].endswith("/")
-              )
-              for entry in metadata
-          )
-
-          if not parent_is_directory:
-            print(f"Error: Archive path conflict for '{filename}'.")
-            sys.exit(1)
-
-        next_parent = os.path.dirname(parent_dir)
-        if next_parent == parent_dir:
-          break
-        parent_dir = next_parent
-
-    # Dopiero po przejsciu kontroli tworzymy katalog docelowy.
-    os.makedirs(destination, exist_ok=True)
 
     if verbose:
       print(f"Extracting archive: {archive_path}")
 
-    for meta in metadata:
-      filename = meta["name"]
-      size = meta["size"]
-      algorithm = meta.get("compression")
-      stored = meta.get("stored", size) if algorithm else size
-      content = f.read(stored)
-      is_dir = meta.get("is_dir", False) or filename.endswith("/")
+    # ETAP 1: kontrola wszystkich sciezek i konfliktow.
+    planned_paths = {}
 
-      if not is_dir and len(content) != stored:
-        print(f"Error: Incomplete data for file '{filename}'.")
+    for meta in metadata:
+      try:
+        filename = meta["name"]
+        is_dir = meta.get("is_dir", False) or filename.endswith("/")
+      except (KeyError, TypeError, AttributeError):
+        print("Error: Invalid archive metadata.")
         sys.exit(1)
 
-      if not is_dir and algorithm:
-        try:
-          content = decompress(content, algorithm)
-        except Exception:
-          print(f"Error: Failed to decompress file '{filename}'.")
-          sys.exit(1)
-
-        if len(content) != size:
-          print(f"Error: Incomplete data for file '{filename}'.")
-          sys.exit(1)
-
-      if not is_dir and "sha256" in meta:
-        expected_checksum = meta["sha256"]
-        actual_checksum = hashlib.sha256(content).hexdigest()
-
-        if actual_checksum != expected_checksum:
-          print(f"Error: Checksum mismatch for file '{filename}'.")
-          sys.exit(1)
-
+      # Zachowujemy ValueError dla niebezpiecznych sciezek.
       target_path = _safe_extract_path(destination, filename)
 
-      if is_dir:
-        os.makedirs(target_path, exist_ok=True)
+      normalized = os.path.normcase(os.path.abspath(target_path))
 
-        if verbose:
-          print(f"Extracted directory: {target_path}")
-      else:
-        parent_dir = os.path.dirname(target_path)
+      if normalized in planned_paths:
+        print(f"Error: Duplicate archive entry '{filename}'.")
+        sys.exit(1)
 
-        if parent_dir:
-          os.makedirs(parent_dir, exist_ok=True)
+      planned_paths[normalized] = is_dir
 
-        # "xb" zabezpiecza przed nadpisaniem, nawet jesli plik
-        # pojawil sie po wstepnym sprawdzeniu.
-        with open(target_path, "xb") as out:
-          out.write(content)
+      if os.path.lexists(target_path):
+        if not is_dir or not os.path.isdir(target_path):
+          print(f"Error: Path already exists: '{target_path}'.")
+          sys.exit(1)
 
-        if verbose:
-          print(f"Extracted: {target_path}")
+        if os.path.islink(target_path):
+          print(f"Error: Symbolic link is not allowed: '{target_path}'.")
+          sys.exit(1)
+
+      parent = os.path.dirname(target_path)
+
+      while parent:
+        if os.path.islink(parent):
+          print(f"Error: Symbolic link is not allowed: '{parent}'.")
+          sys.exit(1)
+
+        if os.path.lexists(parent) and not os.path.isdir(parent):
+          print(f"Error: Parent path is not a directory: '{parent}'.")
+          sys.exit(1)
+
+        next_parent = os.path.dirname(parent)
+        if next_parent == parent:
+          break
+        parent = next_parent
+
+    # Wpis pliku nie moze byc katalogiem nadrzednym innego wpisu.
+    for normalized in planned_paths:
+      parent = os.path.dirname(normalized)
+
+      while parent:
+        if parent in planned_paths and not planned_paths[parent]:
+          print("Error: Archive contains conflicting file paths.")
+          sys.exit(1)
+
+        next_parent = os.path.dirname(parent)
+        if next_parent == parent:
+          break
+        parent = next_parent
+
+    # ETAP 2: dekompresja i weryfikacja poza folderem docelowym.
+    with tempfile.TemporaryDirectory(prefix="sardine_extract_") as temp_dir:
+      staged_files = []
+
+      for index, meta in enumerate(metadata):
+        try:
+          filename = meta["name"]
+          size = meta["size"]
+          algorithm = meta.get("compression")
+          stored = meta.get("stored", size) if algorithm else size
+          is_dir = meta.get("is_dir", False) or filename.endswith("/")
+
+          if not isinstance(size, int) or size < 0:
+            raise ValueError("Invalid size")
+          if not isinstance(stored, int) or stored < 0:
+            raise ValueError("Invalid stored size")
+
+        except (KeyError, TypeError, ValueError):
+          print("Error: Invalid archive metadata.")
+          sys.exit(1)
+
+        content = f.read(stored)
+
+        if not is_dir:
+          if len(content) != stored:
+            print(f"Error: Incomplete data for file '{filename}'.")
+            sys.exit(1)
+
+          if algorithm:
+            try:
+              content = decompress(content, algorithm)
+            except Exception:
+              print(f"Error: Failed to decompress file '{filename}'.")
+              sys.exit(1)
+
+          if len(content) != size:
+            print(f"Error: Incomplete data for file '{filename}'.")
+            sys.exit(1)
+
+          if "sha256" in meta:
+            expected = meta["sha256"]
+            actual = hashlib.sha256(content).hexdigest()
+
+            if actual != expected:
+              print(f"Error: Checksum mismatch for file '{filename}'.")
+              sys.exit(1)
+
+          staged_path = os.path.join(temp_dir, str(index))
+
+          with open(staged_path, "wb") as staged:
+            staged.write(content)
+
+          staged_files.append(
+              (_safe_extract_path(destination, filename), staged_path)
+          )
+
+      # ETAP 3: wszystkie pliki sa zweryfikowane.
+      # Mozemy rozpoczac zapis do katalogu docelowego.
+      created_files = []
+      created_dirs = []
+
+      def ensure_directory(path):
+        missing = []
+        current = path
+
+        while not os.path.isdir(current):
+          if os.path.lexists(current):
+            raise FileExistsError(current)
+
+          missing.append(current)
+          parent = os.path.dirname(current)
+
+          if parent == current:
+            raise OSError("Cannot create destination directory")
+
+          current = parent
+
+        if os.path.islink(current):
+          raise OSError(f"Symbolic link is not allowed: {current}")
+
+        for directory in reversed(missing):
+          os.mkdir(directory)
+          created_dirs.append(directory)
+
+      try:
+        ensure_directory(destination)
+
+        # Tworzymy katalogi z archiwum.
+        for meta in metadata:
+          filename = meta["name"]
+          is_dir = meta.get("is_dir", False) or filename.endswith("/")
+
+          if is_dir:
+            target_path = _safe_extract_path(destination, filename)
+            ensure_directory(target_path)
+
+            if verbose:
+              print(f"Extracted directory: {target_path}")
+
+        # Zapis plikow bez prawa do nadpisywania istniejacych.
+        for target_path, staged_path in staged_files:
+          ensure_directory(os.path.dirname(target_path))
+
+          with open(target_path, "xb") as out:
+            created_files.append(target_path)
+
+            with open(staged_path, "rb") as staged:
+              shutil.copyfileobj(staged, out)
+
+          if verbose:
+            print(f"Extracted: {target_path}")
+
+      except BaseException:
+        # Wycofujemy pliki utworzone przez te operacje.
+        for path in reversed(created_files):
+          try:
+            os.remove(path)
+          except OSError:
+            pass
+
+        # Usuwamy tylko katalogi, ktore utworzylismy.
+        for path in reversed(created_dirs):
+          try:
+            os.rmdir(path)
+          except OSError:
+            pass
+
+        raise
 
   if verbose:
     print("Extraction completed successfully.")
+
 
 
 def main():
