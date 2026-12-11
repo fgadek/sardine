@@ -91,13 +91,6 @@ def extension_for(compression: str) -> str:
     return COMPRESSED_ARCHIVE_EXTS.get(compression, ARCHIVE_EXT)
 
 PIXEL_GLYPHS = {
-    "up": [
-        "00100",
-        "01110",
-        "10101",
-        "00100",
-        "00100",
-    ],
     "folder": [
         "11000",
         "11111",
@@ -720,7 +713,6 @@ class ArchiveWindow(QMainWindow):
             ("Pulpit", self.folder_desktop, "Pulpit", self._folder_icon(standard_user_folder(QStandardPaths.StandardLocation.DesktopLocation))),
             ("Dokumenty", self.folder_documents, "Dok.", self._folder_icon(standard_user_folder(QStandardPaths.StandardLocation.DocumentsLocation))),
             ("Pobrane", self.folder_downloads, "Pobr.", self._folder_icon(standard_user_folder(QStandardPaths.StandardLocation.DownloadLocation))),
-            ("Wyżej", self.up, "Wyżej", build_sardine_action_icon("up")),
             ("Wybierz folder...", self.select_folder, "Folder", build_sardine_action_icon("folder")),
         ]
         for name, callback, short_label, icon in shortcuts:
@@ -1060,9 +1052,6 @@ class ArchiveWindow(QMainWindow):
                 self, "Nie znaleziono", "Podana ścieżka nie jest folderem."
             )
             self.path_edit.setText(str(self.folder))
-
-    def up(self):
-        self._navigate_to(self.folder.parent)
 
     def _open_single_path(self, path: Path):
         if path.is_dir():
